@@ -961,12 +961,12 @@
                         const res = JSON.parse(resText);
                         if(res.success && Array.isArray(res.data)) {
                             const isAdmin = (window.currentUserData.email === "digitalnetcarecopyright@gmail.com" || window.currentUserData.nama_produk === "Administrator");
-                            const types = ['Video', 'PDF', 'Slide'];
+                            const types = ['Video', 'PDF', 'Slide', 'Template Prompt', 'Template Coding'];
                             let htmlContent = '';
                             types.forEach(type => {
                                 const filteredMedia = res.data.filter(m => m.type === type);
                                 if(filteredMedia.length > 0) {
-                                    let sectionTitle = type === 'Video' ? '🎥 Video Pembelajaran' : (type === 'PDF' ? '📄 Modul PDF' : '📊 Slide Presentasi');
+                                    let sectionTitle = type === 'Video' ? '🎥 Video Pembelajaran' : (type === 'PDF' ? '📄 Modul PDF' : (type === 'Slide' ? '📊 Slide Presentasi' : (type === 'Template Prompt' ? '🤖 Template Prompt' : '💻 Template Coding')));
                                     htmlContent += `
                                         <div class="mb-4">
                                             <h3 class="text-lg font-bold text-slate-300 mb-4 border-b border-slate-700 pb-2">${sectionTitle}</h3>
@@ -974,7 +974,7 @@
                                                 ${filteredMedia.map(item => `
                                                     <div class="bg-slate-800 rounded-xl p-5 border border-slate-700 hover:border-indigo-500 transition-colors flex items-start space-x-4">
                                                         <div class="w-14 h-14 bg-indigo-900/40 rounded-lg flex items-center justify-center text-indigo-400 shrink-0">
-                                                            <i class="fa-solid ${item.type === 'Video' ? 'fa-video' : (item.type === 'Slide' ? 'fa-person-chalkboard' : 'fa-file-pdf')} text-2xl"></i>
+                                                            <i class="fa-solid ${item.type === 'Video' ? 'fa-video' : (item.type === 'Slide' ? 'fa-person-chalkboard' : (item.type === 'PDF' ? 'fa-file-pdf' : (item.type === 'Template Prompt' ? 'fa-comment-dots' : 'fa-file-code')))} text-2xl"></i>
                                                         </div>
                                                         <div class="flex-1 min-w-0">
                                                             <h3 class="font-bold text-white leading-tight mb-1 truncate">${item.title}</h3>
@@ -1358,7 +1358,7 @@
             Swal.fire({
                 title: 'Upload Media',
                 html: '<input id="swal-input1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Judul Media">' +
-                      '<select id="swal-input2" class="swal2-select bg-slate-800 text-white border-slate-600 w-4/5 text-sm"><option value="Video">Video</option><option value="PDF">Modul PDF</option><option value="Slide">Slide Presentasi</option></select>' +
+                      '<select id="swal-input2" class="swal2-select bg-slate-800 text-white border-slate-600 w-4/5 text-sm"><option value="Video">Video</option><option value="PDF">Modul PDF</option><option value="Slide">Slide Presentasi</option><option value="Template Prompt">Template Prompt</option><option value="Template Coding">Template Coding</option></select>' +
                       '<input id="swal-input3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Link Tautan">',
                 focusConfirm: false, showCancelButton: true, confirmButtonText: 'Simpan', background: '#1e293b', color: '#fff',
                 preConfirm: () => { return { title: document.getElementById('swal-input1').value, type: document.getElementById('swal-input2').value, link: document.getElementById('swal-input3').value } }
@@ -1381,6 +1381,8 @@
                       `<option value="Video" ${type === 'Video' ? 'selected' : ''}>Video</option>` +
                       `<option value="PDF" ${type === 'PDF' ? 'selected' : ''}>Modul PDF</option>` +
                       `<option value="Slide" ${type === 'Slide' ? 'selected' : ''}>Slide Presentasi</option>` +
+                      `<option value="Template Prompt" ${type === 'Template Prompt' ? 'selected' : ''}>Template Prompt</option>` +
+                      `<option value="Template Coding" ${type === 'Template Coding' ? 'selected' : ''}>Template Coding</option>` +
                       `</select>` +
                       `<input id="swal-edit-media3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" value="${link}" placeholder="Link Tautan">`,
                 focusConfirm: false, showCancelButton: true, confirmButtonText: 'Update', background: '#1e293b', color: '#fff',
