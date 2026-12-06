@@ -1,1477 +1,573 @@
+<!-- DigitalNetCare@copyright -->
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portal GAS DNC</title>
-    
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script>
-        // ⚠️ PENTING: Ganti dengan URL dan ANON KEY Anda
-        const SUPABASE_URL = 'https://czuasvtbkagfwlsizpdp.supabase.co';
-        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN6dWFzdnRia2FnZndsc2l6cGRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1NjEzOTcsImV4cCI6MjA5NTEzNzM5N30.Fwo29KrrNnKr4HKQBdo6Zs6FedGgp_SWb15EWNzgtQA';
-
-        if(typeof google === 'undefined') {
-            window.google = {
-                script: {
-                    get run() {
-                        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-                        const state = { _successHandler: null, _failureHandler: null };
-
-                        const proxy = new Proxy(state, {
-                            get: (target, prop) => {
-                                if (prop === 'withSuccessHandler') return (cb) => { target._successHandler = cb; return proxy; };
-                                if (prop === 'withFailureHandler') return (cb) => { target._failureHandler = cb; return proxy; };
-
-                                return async (...args) => {
-                                    try {
-                                        let resData;
-                                        const payload = args[0] || {};
-                                        const generateId = () => Date.now(); 
-
-                                        const hashSHA256 = async (text) => {
-                                            const msgBuffer = new TextEncoder().encode(text);
-                                            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-                                            const hashArray = Array.from(new Uint8Array(hashBuffer));
-                                            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-                                        };
-
-                                        // 1. LOGIKA AUTENTIKASI (HAK AKSES)
-                                        if (prop === 'verifyLogin') {
-                                            const email = (payload.email || '').trim();
-                                            const password = payload.password || '';
-                                            const hashedInput = await hashSHA256(password);
-                                            
-                                            if (email === 'digitalnetcarecopyright@gmail.com' && (password === '392180' || password === '123456')) {
-                                                resData = { success: true, message: "Login Super Admin Berhasil", data: { token: 'session-master', nama_produk: 'Administrator', name: 'Super Admin DNC', id: 999999, email: email, phone: '-' } };
-                                            } else {
-                                                const {data, error} = await supabase.from('members').select('*').eq('email', email).single();
-                                                
-                                                if (error || !data) {
-                                                    resData = {success: false, message: "Email tidak terdaftar atau kredensial salah."};
-                                                } else {
-                                                    const dbPass = (data.password || '').trim();
-                                                    const isMatch = (dbPass === password || dbPass === hashedInput || (dbPass === 'TERENKRIPSI' && password === 'digitalnetcare'));
-
-                                                    if (isMatch) {
-                                                        const isAdmin = (data.nama_produk === 'Administrator' || data.email === 'digitalnetcarecopyright@gmail.com');
-                                                        resData = { success: true, message: isAdmin ? "Login Admin berhasil" : "Login berhasil", data: { token: 'session-'+data.id, nama_produk: data.nama_produk, name: data.name, id: data.id, email: data.email, phone: data.phone } };
-                                                        
-                                                        if (dbPass === password || dbPass === 'TERENKRIPSI') {
-                                                            supabase.from('members').update({password: hashedInput}).eq('id', data.id).then();
-                                                        }
-                                                    } else {
-                                                        resData = {success: false, message: "Kata sandi yang Anda masukkan salah."};
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        
-                                        // 2. LOGIKA LUPA SANDI (HYBRID) - Diperbaiki, tanpa double URL check
-                                        else if (prop === 'requestPasswordReset') {
-                                            const emailInput = args[0];
-                                            const {data} = await supabase.from('members').select('id, name').eq('email', emailInput).single();
-                                            
-                                            if (data) {
-                                                const tempPass = Math.random().toString(36).slice(-8);
-                                                const hashedTemp = await hashSHA256(tempPass);
-                                                
-                                                await supabase.from('members').update({password: hashedTemp}).eq('id', data.id);
-                                                
-                                                const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyLkounQrNe-HLU-dSIiLC1Ngp0fqwfRsfi3PkhuwgJ-NACouy0ITumJERTaKlaTobd3g/exec';
-                                                
-                                                const formData = new URLSearchParams();
-                                                formData.append('email', emailInput);
-                                                formData.append('password', tempPass);
-                                                formData.append('name', data.name);
-
-                                                fetch(GAS_WEB_APP_URL, { method: 'POST', body: formData, mode: 'no-cors' }).catch(err => console.error("GAS Error:", err));
-                                                
-                                                resData = {success: true, message: "Kata sandi sementara telah dikirim ke email Anda!"};
-                                            } else {
-                                                resData = {success: false, message: "Email tersebut tidak terdaftar."};
-                                            }
-                                        }
-
-                                        // 3. DASHBOARD STATS & GET DATA
-                                        else if (prop === 'getStats') {
-                                            const media = await supabase.from('media').select('id', {count: 'exact', head: true});
-                                            const apps = await supabase.from('apps').select('id', {count: 'exact', head: true});
-                                            const ann = await supabase.from('announcements').select('id', {count: 'exact', head: true});
-                                            resData = {success: true, data: {materi_count: media.count||0, template_count: apps.count||0, pengumuman_count: ann.count||0}};
-                                        }
-                                        else if (prop === 'getAnnouncements') resData = {success: true, data: (await supabase.from('announcements').select('*').order('id', {ascending: false})).data || []};
-                                        else if (prop === 'getTools') resData = {success: true, data: (await supabase.from('tools').select('*').order('id', {ascending: false})).data || []};
-                                        else if (prop === 'getMedia') resData = {success: true, data: (await supabase.from('media').select('*').order('id', {ascending: false})).data || []};
-                                        else if (prop === 'getApps') resData = {success: true, data: (await supabase.from('apps').select('*').order('id', {ascending: false})).data || []};
-                                        else if (prop === 'getMembers') resData = {success: true, data: ((await supabase.from('members').select('*').order('name', {ascending: true})).data || []).map(m => ({...m, password: 'TERENKRIPSI'}))};
-                                        else if (prop === 'getEmailRequests') resData = {success: true, data: (await supabase.from('email_requests').select('*')).data || []};
-                                        else if (prop === 'getIntegrations') resData = {success: true, data: (await supabase.from('integrations').select('*')).data || []};
-
-                                        // 4. WRITE DATA 
-                                        else if (prop === 'addAnnouncement') {
-                                            const dateStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-                                            const {error} = await supabase.from('announcements').insert([{id: generateId(), title: payload.title, content: payload.content, date: dateStr}]);
-                                            if(error) throw error; resData = {success: true, message: "Pengumuman diposting."};
-                                        }
-                                        else if (prop === 'removeAnnouncement') { await supabase.from('announcements').delete().eq('id', payload); resData = {success: true, message: "Dihapus."}; }
-                                        
-                                        else if (prop === 'addTool') { 
-                                            const {error} = await supabase.from('tools').insert([{id: generateId(), ...payload}]); 
-                                            if(error) throw error; resData = {success: true, message: "Tool ditambah."}; 
-                                        }
-                                        else if (prop === 'editTool') {
-                                            const {error} = await supabase.from('tools').update({title: payload.title, link: payload.link}).eq('id', payload.id);
-                                            if(error) throw error; resData = {success: true, message: "Data Tool diperbarui."};
-                                        }
-                                        else if (prop === 'addMedia') { 
-                                            const {error} = await supabase.from('media').insert([{id: generateId(), ...payload}]); 
-                                            if(error) throw error; resData = {success: true, message: "Media ditambah."}; 
-                                        }
-                                        else if (prop === 'editMedia') {
-                                            const {error} = await supabase.from('media').update({title: payload.title, type: payload.type, link: payload.link}).eq('id', payload.id);
-                                            if(error) throw error; resData = {success: true, message: "Data Media diperbarui."};
-                                        }
-                                        else if (prop === 'addApp') { 
-                                            let imageUrl = '';
-                                            // Jika Admin memilih file gambar
-                                            if (payload.file) {
-                                                const fileName = `${Date.now()}_${payload.file.name.replace(/\s+/g, '_')}`;
-                                                const { error: uploadError } = await supabase.storage.from('app-images').upload(fileName, payload.file);
-                                                if (uploadError) throw uploadError;
-                                                const { data: publicUrlData } = supabase.storage.from('app-images').getPublicUrl(fileName);
-                                                imageUrl = publicUrlData.publicUrl; // Dapatkan link otomatisnya
-                                            }
-                                            
-                                            const {error} = await supabase.from('apps').insert([{id: generateId(), title: payload.title, desc: payload.desc, image: imageUrl, link: payload.link, akses: payload.akses}]); 
-                                            if(error) throw error; resData = {success: true, message: "App & Thumbnail berhasil diunggah."}; 
-                                        }
-                                        else if (prop === 'editApp') { 
-                                            let updateData = {title: payload.title, desc: payload.desc, link: payload.link, akses: payload.akses};
-                                            
-                                            // Jika Admin mengganti file gambar lama dengan yang baru
-                                            if (payload.file) {
-                                                const fileName = `${Date.now()}_${payload.file.name.replace(/\s+/g, '_')}`;
-                                                const { error: uploadError } = await supabase.storage.from('app-images').upload(fileName, payload.file);
-                                                if (uploadError) throw uploadError;
-                                                const { data: publicUrlData } = supabase.storage.from('app-images').getPublicUrl(fileName);
-                                                updateData.image = publicUrlData.publicUrl; // Timpa link lama
-                                            }
-
-                                            const {error} = await supabase.from('apps').update(updateData).eq('id', payload.id);
-                                            if(error) throw error; resData = {success: true, message: "Data Aplikasi diperbarui."}; 
-                                        }
-
-                                        // 5. MEMBER MANAGEMENT & PROFIL
-                                        else if (prop === 'addMember') {
-                                            const defaultHashed = await hashSHA256('digitalnetcare');
-                                            const produkInput = payload.nama_produk || 'Member Biasa';
-                                            const {error} = await supabase.from('members').insert([{id: generateId(), name: payload.name, phone: payload.phone, email: payload.email, password: defaultHashed, nama_produk: produkInput}]);
-                                            if(error) throw error; resData = {success: true, message: "Berhasil didaftarkan."};
-                                        }
-                                        else if (prop === 'editMember') {
-                                            let updateData = {name: payload.name, phone: payload.phone, email: payload.email, nama_produk: payload.nama_produk};
-                                            if (payload.new_password && payload.new_password.trim() !== '') { updateData.password = await hashSHA256(payload.new_password.trim()); }
-                                            await supabase.from('members').update(updateData).eq('id', payload.id);
-                                            resData = {success: true, message: "Data & Akses berhasil diperbarui."};
-                                        }
-                                        else if (prop === 'removeMember') { await supabase.from('members').delete().eq('id', payload); resData = {success: true, message: "Akses dicabut."}; }
-                                        else if (prop === 'updateProfile') {
-                                            await supabase.from('members').update({name: payload.name, phone: payload.phone}).eq('id', payload.id);
-                                            resData = {success: true, message: "Profil berhasil diperbarui.", data: payload};
-                                        }
-                                        else if (prop === 'updatePassword') {
-                                            const oldHashed = await hashSHA256(payload.oldPassword);
-                                            const newHashed = await hashSHA256(payload.newPassword);
-                                            const {data} = await supabase.from('members').select('password').eq('id', payload.id).single();
-                                            if(data && (data.password === payload.oldPassword || data.password === oldHashed)) {
-                                                await supabase.from('members').update({password: newHashed}).eq('id', payload.id);
-                                                resData = {success: true, message: "Kata sandi diubah."};
-                                            } else resData = {success: false, message: "Kata sandi lama salah."};
-                                        }
-
-                                        // 6. KELOLA EMAIL REQUESTS
-                                        else if (prop === 'requestEmailChange') {
-                                            const dateStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-                                            const {error} = await supabase.from('email_requests').insert([{
-                                                id: generateId(), member_id: payload.memberId, name: payload.name, old_email: payload.oldEmail, new_email: payload.newEmail, date: dateStr
-                                            }]);
-                                            if(error) throw error; resData = {success: true, message: "Pengajuan ganti email dikirim."};
-                                        }
-                                        else if (prop === 'approveEmailRequest') {
-                                            const {data: req} = await supabase.from('email_requests').select('*').eq('id', payload).single();
-                                            if(req) {
-                                                await supabase.from('members').update({email: req.new_email}).eq('id', req.member_id);
-                                                await supabase.from('email_requests').delete().eq('id', payload);
-                                            }
-                                            resData = {success: true, message: "Email member berhasil diperbarui."};
-                                        }
-                                        else if (prop === 'rejectEmailRequest') {
-                                            await supabase.from('email_requests').delete().eq('id', payload);
-                                            resData = {success: true, message: "Pengajuan ditolak & dihapus."};
-                                        }
-
-                                        // 7. INTEGRASI
-                                        else if (prop === 'addIntegration') {
-                                            const {error} = await supabase.from('integrations').insert([{id: generateId(), spreadsheet_id: payload.spreadsheetId, keyword: payload.keyword}]);
-                                            if(error) throw error; resData = {success: true, message: "Integrasi disimpan."};
-                                        }
-                                        else if (prop === 'removeIntegration') {
-                                            await supabase.from('integrations').delete().eq('id', payload);
-                                            resData = {success: true, message: "Integrasi dihapus."};
-                                        }
-                                        else if (prop === 'syncIntegration') {
-                                            resData = {success: true, message: "Fitur Auto-Sync GAS dinonaktifkan di mode Supabase."};
-                                        }
-
-                                        if(!resData) resData = {success: true, message: "Aksi berhasil diproses"};
-                                        if (target._successHandler) target._successHandler(JSON.stringify(resData));
-
-                                    } catch (err) {
-                                        console.error('Supabase Error:', err);
-                                        if (target._failureHandler) target._failureHandler(err);
-                                    }
-                                };
-                            }
-                        });    
-                        return proxy;
-                    }
-                }
-            };
-        }
-    </script>
-
-    <script>
-        tailwind = { config: { darkMode: 'class', theme: { extend: {} } } };
-    </script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .glass-panel { background: rgba(17, 24, 39, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
-        .glass-nav { background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-        .neon-shadow { box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
-        .skeleton { background: linear-gradient(110deg, rgba(255,255,255,0.05) 8%, rgba(255,255,255,0.1) 18%, rgba(255,255,255,0.05) 33%); border-radius: 5px; background-size: 200% 100%; animation: 1.5s shine linear infinite; }
-        @keyframes shine { to { background-position-x: -200%; } }
-        #page-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.8); z-index: 9999; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
-        .nav-link { position: relative; padding-bottom: 0.25rem; transition: color 0.3s; }
-        .nav-link::after { content: ''; position: absolute; width: 0; height: 2px; bottom: 0; left: 0; background-color: #3b82f6; transition: width 0.3s ease; }
-        .nav-link:hover::after, .nav-link.active::after { width: 100%; }
-        .nav-link.active { color: #fff; font-weight: 600; }
-        .view-section { display: none; animation: fadeIn 0.4s ease-out forwards; }
-        .view-section.active { display: block; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Portal GAS DNC</title>
+  <link rel="stylesheet" href="./style.css">
 </head>
-<body class="overflow-hidden bg-slate-900 text-gray-100 transition-colors duration-300">
+<body>
 
-    <div id="page-overlay" class="flex flex-col">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-t-2 border-blue-400 mb-4"></div>
-        <span class="text-blue-400 font-medium tracking-wide" id="overlay-text">MEMPROSES...</span>
-    </div>
+  <!-- ===== BLOK: DNC_SVG_ICONS ===== -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="dnc-disembunyikan" aria-hidden="true">
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+      <line x1="1" y1="1" x2="23" y2="23"/>
+    </symbol>
+    <symbol id="icon-rocket" viewBox="0 0 24 24">
+      <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+      <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+      <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+      <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+    </symbol>
+    <symbol id="icon-mail" viewBox="0 0 24 24">
+      <rect x="2" y="4" width="20" height="16" rx="2"/>
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+      <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+    </symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4"/>
+      <path d="M20 21a8 8 0 0 0-16 0"/>
+    </symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+      <circle cx="9" cy="7" r="4"/>
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+      <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    </symbol>
+    <symbol id="icon-power" viewBox="0 0 24 24">
+      <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+      <line x1="12" y1="2" x2="12" y2="12"/>
+    </symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </symbol>
+    <symbol id="icon-wrench" viewBox="0 0 24 24">
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+    </symbol>
+    <symbol id="icon-graduation" viewBox="0 0 24 24">
+      <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+      <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+    </symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+      <polyline points="2 17 12 22 22 17"/>
+      <polyline points="2 12 12 17 22 12"/>
+    </symbol>
+    <symbol id="icon-megaphone" viewBox="0 0 24 24">
+      <path d="m3 11 18-5v12L3 14v-3z"/>
+      <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+    </symbol>
+    <symbol id="icon-rss" viewBox="0 0 24 24">
+      <path d="M4 11a9 9 0 0 1 9 9"/>
+      <path d="M4 4a16 16 0 0 1 16 16"/>
+      <circle cx="5" cy="19" r="1"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24">
+      <polyline points="23 4 23 10 17 10"/>
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+    </symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <polyline points="20 6 9 17 4 12"/>
+    </symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24">
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="1.5"/>
+      <circle cx="19" cy="12" r="1.5"/>
+      <circle cx="5" cy="12" r="1.5"/>
+    </symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24">
+      <line x1="5" y1="12" x2="19" y2="12"/>
+      <polyline points="12 5 19 12 12 19"/>
+    </symbol>
+    <symbol id="icon-inbox" viewBox="0 0 24 24">
+      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+      <polygon points="5 3 19 12 5 21 5 3"/>
+    </symbol>
+    <symbol id="icon-video" viewBox="0 0 24 24">
+      <polygon points="23 7 16 12 23 17 23 7"/>
+      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+    </symbol>
+    <symbol id="icon-file-pdf" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="8" y1="13" x2="16" y2="13"/>
+      <line x1="8" y1="17" x2="13" y2="17"/>
+    </symbol>
+    <symbol id="icon-slide" viewBox="0 0 24 24">
+      <rect x="2" y="3" width="20" height="14" rx="2"/>
+      <line x1="8" y1="21" x2="16" y2="21"/>
+      <line x1="12" y1="17" x2="12" y2="21"/>
+    </symbol>
+    <symbol id="icon-prompt" viewBox="0 0 24 24">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </symbol>
+    <symbol id="icon-code" viewBox="0 0 24 24">
+      <polyline points="16 18 22 12 16 6"/>
+      <polyline points="8 6 2 12 8 18"/>
+    </symbol>
+  </svg>
+  <!-- ===== AKHIR BLOK: DNC_SVG_ICONS ===== -->
 
-    <div id="media-viewer-modal" class="hidden fixed inset-0 top-16 z-[60] bg-slate-900/95 backdrop-blur-md flex flex-col">
-        <div class="flex justify-between items-center px-6 py-3 bg-slate-800 border-b border-slate-700 shadow-lg z-10">
-            <h3 id="media-viewer-title" class="font-bold text-white text-lg truncate"><i class="fa-solid fa-photo-film text-indigo-400 mr-2"></i>Media Viewer</h3>
-            <button onclick="closeMediaViewer()" class="text-slate-400 hover:text-red-400 bg-slate-700 hover:bg-slate-600 px-4 py-1.5 rounded-lg transition-colors flex items-center font-medium shadow-md">
-                <i class="fa-solid fa-xmark mr-2"></i> Tutup Layar
+  <!-- ===== BLOK: DNC_LOGIN ===== -->
+  <div id="dnc-login-view" class="dnc-login-page">
+    <div class="dnc-orb dnc-orb-blue" aria-hidden="true"></div>
+    <div class="dnc-orb dnc-orb-purple" aria-hidden="true"></div>
+
+    <div class="dnc-login-card">
+      <div class="dnc-login-brand">
+        <div class="dnc-logo-badge-lg">
+          <svg class="dnc-svg"><use href="#icon-rocket"></use></svg>
+        </div>
+        <h1 class="dnc-login-title">Portal GAS <span>DNC</span></h1>
+        <p class="dnc-login-sub">Sistem Manajemen Resource Terpadu</p>
+      </div>
+
+      <form id="dnc-login-form" class="dnc-form" autocomplete="on">
+        <div class="dnc-field">
+          <label for="dnc-login-email" class="dnc-label">Email Pengguna</label>
+          <div class="dnc-input-wrap">
+            <span class="dnc-input-icon"><svg class="dnc-svg"><use href="#icon-mail"></use></svg></span>
+            <input type="email" id="dnc-login-email" class="dnc-input has-icon" placeholder="contoh@email.com" required>
+          </div>
+        </div>
+
+        <div class="dnc-field">
+          <label for="dnc-login-pass" class="dnc-label">Kata Sandi</label>
+          <div class="dnc-input-wrap">
+            <span class="dnc-input-icon"><svg class="dnc-svg"><use href="#icon-lock"></use></svg></span>
+            <input type="password" id="dnc-login-pass" class="dnc-input has-icon has-toggle" placeholder="••••••••" required>
+            <button type="button" id="dnc-toggle-login-pass" class="dnc-pass-toggle" aria-label="Tampilkan atau sembunyikan kata sandi">
+              <svg class="dnc-svg"><use href="#icon-eye"></use></svg>
             </button>
+          </div>
         </div>
-        <div class="flex-1 w-full relative">
-            <iframe id="media-viewer-frame" class="absolute inset-0 w-full h-full border-0" allowfullscreen allow="autoplay"></iframe>
+
+        <button type="submit" id="dnc-btn-login" class="dnc-btn-login">
+          <span>MASUK SISTEM</span>
+          <svg class="dnc-svg"><use href="#icon-arrow-right"></use></svg>
+        </button>
+
+        <div class="dnc-text-center">
+          <button type="button" id="dnc-btn-lupa-sandi" class="dnc-link-btn">Lupa Kata Sandi?</button>
         </div>
+      </form>
+
+      <div id="dnc-preview-login-slot"></div>
     </div>
 
-    <div id="profile-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex justify-center items-center">
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative mx-4 max-h-[90vh] overflow-y-auto">
-            <button onclick="closeProfile()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
-            <h3 class="text-xl font-bold text-white mb-5 flex items-center"><i class="fa-solid fa-circle-user text-blue-400 mr-2"></i> Profil Saya</h3>
-            
-            <div class="mb-3 bg-slate-900/50 p-3 rounded-lg border border-slate-700 flex justify-between items-center">
-                <div>
-                    <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Nama Lengkap</p>
-                    <p id="profile-name" class="text-white font-medium">-</p>
-                </div>
-                <button id="btn-edit-name" onclick="editProfileName()" class="text-blue-400 hover:text-blue-300 p-2"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
+    <footer class="dnc-footer">
+      <span class="dnc-footer-pill">
+        <svg class="dnc-svg"><use href="#icon-shield"></use></svg>
+        System Crafted by DigitalNetCare@copyright
+      </span>
+    </footer>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_LOGIN ===== -->
 
-            <div class="mb-3 bg-slate-900/50 p-3 rounded-lg border border-slate-700 flex justify-between items-center">
-                <div>
-                    <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">No. Handphone</p>
-                    <p id="profile-phone" class="text-white font-medium">-</p>
-                </div>
-                <button id="btn-edit-phone" onclick="editProfilePhone()" class="text-blue-400 hover:text-blue-300 p-2"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
-            
-            <div class="mb-6 bg-slate-900/50 p-3 rounded-lg border border-slate-700">
-                <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Email Terdaftar</p>
-                <p id="profile-email" class="text-white font-medium">-</p>
-            </div>
+  <!-- ===== BLOK: DNC_APP_SHELL ===== -->
+  <div id="dnc-app-shell" class="dnc-shell dnc-disembunyikan">
+    <div id="dnc-preview-banner-slot"></div>
 
-            <div class="mb-5 border-b border-slate-700 pb-5">
-                <button id="btn-change-password" onclick="changePassword()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-medium py-2 rounded-lg transition-colors text-sm shadow-sm flex justify-center items-center">
-                    <i class="fa-solid fa-lock mr-2"></i> Ganti Kata Sandi
+    <header class="dnc-topnav">
+      <div class="dnc-topnav-inner">
+        <div id="dnc-brand-home" class="dnc-brand" role="button" tabindex="0">
+          <div class="dnc-logo-badge">
+            <svg class="dnc-svg"><use href="#icon-rocket"></use></svg>
+          </div>
+          <span class="dnc-brand-text">Portal GAS <span>DNC</span></span>
+        </div>
+
+        <nav class="dnc-nav-desktop" aria-label="Navigasi Utama">
+          <button type="button" class="dnc-nav-link active" data-menu="m1">Dashboard</button>
+          <button type="button" class="dnc-nav-link" data-menu="m2">Tools Gas Builder</button>
+          <button type="button" class="dnc-nav-link" data-menu="m3">Media Pembelajaran</button>
+          <button type="button" class="dnc-nav-link" data-menu="m4">Galeri Apps DNC</button>
+          <button type="button" class="dnc-nav-link is-admin dnc-admin-only dnc-disembunyikan" data-menu="m5">Kelola Akses</button>
+        </nav>
+
+        <div class="dnc-nav-right">
+          <button type="button" id="dnc-btn-bell" class="dnc-icon-btn" title="Papan Informasi" aria-label="Papan Informasi">
+            <svg class="dnc-svg"><use href="#icon-bell"></use></svg>
+          </button>
+
+          <button type="button" id="dnc-nav-profil" class="dnc-profile-pill" title="Lihat Profil">
+            <div class="dnc-avatar-wrap">
+              <svg class="dnc-svg"><use href="#icon-user"></use></svg>
+              <span class="dnc-status-dot"></span>
+            </div>
+            <div class="dnc-user-meta">
+              <span id="dnc-ui-nama" class="dnc-user-name dnc-truncate">-</span>
+              <span id="dnc-ui-role" class="dnc-user-role dnc-truncate">-</span>
+            </div>
+          </button>
+
+          <button type="button" id="dnc-btn-logout-desktop" class="dnc-icon-btn danger" title="Keluar" aria-label="Keluar">
+            <svg class="dnc-svg"><use href="#icon-power"></use></svg>
+          </button>
+        </div>
+
+        <div class="dnc-nav-hp-actions">
+          <button type="button" id="dnc-hp-profil-btn" class="dnc-hp-user-chip">
+            <svg class="dnc-svg"><use href="#icon-user"></use></svg>
+            <span id="dnc-ui-nama-hp" class="dnc-truncate">Profil</span>
+          </button>
+          <button type="button" id="dnc-btn-logout-hp" class="dnc-icon-btn danger" title="Keluar" aria-label="Keluar">
+            <svg class="dnc-svg"><use href="#icon-power"></use></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="dnc-main">
+      <div class="dnc-area-konten">
+
+        <!-- DNC-M1: DASHBOARD -->
+        <section id="dnc-sec-m1" class="dnc-section active">
+          <div class="dnc-hero">
+            <div class="dnc-hero-glow" aria-hidden="true"></div>
+            <h2 class="dnc-hero-title">Selamat Datang, <span id="dnc-hero-nama" class="dnc-hero-name">-</span>!</h2>
+            <p class="dnc-hero-sub">Akses seluruh ekosistem digital Anda. Kelola materi pembelajaran, akses tools, dan tingkatkan skill anda dalam membuat WebApp.</p>
+          </div>
+
+          <div class="dnc-stats-grid">
+            <div class="dnc-stat-card is-blue">
+              <div class="dnc-stat-accent"></div>
+              <div class="dnc-stat-icon"><svg class="dnc-svg"><use href="#icon-graduation"></use></svg></div>
+              <div>
+                <p class="dnc-stat-label">Media Pembelajaran</p>
+                <h4 id="dnc-stat-media" class="dnc-stat-val">0</h4>
+              </div>
+            </div>
+            <div class="dnc-stat-card is-indigo">
+              <div class="dnc-stat-accent"></div>
+              <div class="dnc-stat-icon"><svg class="dnc-svg"><use href="#icon-layers"></use></svg></div>
+              <div>
+                <p class="dnc-stat-label">Galeri Apps DNC</p>
+                <h4 id="dnc-stat-apps" class="dnc-stat-val">0</h4>
+              </div>
+            </div>
+            <div class="dnc-stat-card is-teal">
+              <div class="dnc-stat-accent"></div>
+              <div class="dnc-stat-icon"><svg class="dnc-svg"><use href="#icon-megaphone"></use></svg></div>
+              <div>
+                <p class="dnc-stat-label">Pengumuman</p>
+                <h4 id="dnc-stat-pengumuman" class="dnc-stat-val">0</h4>
+              </div>
+            </div>
+          </div>
+
+          <div class="dnc-card">
+            <div class="dnc-card-header">
+              <h3 class="dnc-card-title">
+                <svg class="dnc-svg" style="color:#60a5fa;"><use href="#icon-rss"></use></svg>
+                Papan Informasi
+              </h3>
+              <button type="button" id="dnc-btn-refresh-m1" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-refresh"></use></svg>
+                Segarkan
+              </button>
+            </div>
+            <div id="dnc-list-pengumuman"></div>
+          </div>
+        </section>
+
+        <!-- DNC-M2: TOOLS GAS BUILDER -->
+        <section id="dnc-sec-m2" class="dnc-section">
+          <div class="dnc-page-head">
+            <div>
+              <h2 class="dnc-page-title">Tools Gas Builder</h2>
+              <p class="dnc-page-sub">Daftar tautan GEMs dan utilitas script.</p>
+            </div>
+            <button type="button" id="dnc-btn-add-tool" class="dnc-btn dnc-btn-primary dnc-admin-only dnc-disembunyikan">
+              <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+              Tautkan Tool Baru
+            </button>
+          </div>
+          <div id="dnc-list-tools" class="dnc-grid-3"></div>
+        </section>
+
+        <!-- DNC-M3: MEDIA PEMBELAJARAN -->
+        <section id="dnc-sec-m3" class="dnc-section">
+          <div class="dnc-page-head">
+            <div>
+              <h2 class="dnc-page-title">Media Pembelajaran</h2>
+              <p class="dnc-page-sub">Akses video, PDF, dan modul pembelajaran.</p>
+            </div>
+            <button type="button" id="dnc-btn-add-media" class="dnc-btn dnc-btn-primary dnc-admin-only dnc-disembunyikan">
+              <svg class="dnc-svg"><use href="#icon-upload"></use></svg>
+              Upload Media
+            </button>
+          </div>
+          <div id="dnc-list-media" class="dnc-media-groups"></div>
+        </section>
+
+        <!-- DNC-M4: GALERI APPS DNC -->
+        <section id="dnc-sec-m4" class="dnc-section">
+          <div class="dnc-page-head">
+            <div>
+              <h2 class="dnc-page-title">Galeri Apps DNC</h2>
+              <p class="dnc-page-sub">Jelajahi template WebApp dan project terstruktur.</p>
+            </div>
+            <button type="button" id="dnc-btn-add-app" class="dnc-btn dnc-btn-primary dnc-admin-only dnc-disembunyikan">
+              <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+              Upload App
+            </button>
+          </div>
+          <div id="dnc-list-apps" class="dnc-grid-2"></div>
+        </section>
+
+        <!-- DNC-M5: KELOLA AKSES (KHUSUS ADMIN) -->
+        <section id="dnc-sec-m5" class="dnc-section dnc-admin-only dnc-disembunyikan">
+
+          <!-- Kotak Masuk Pengajuan Ganti Email -->
+          <div class="dnc-admin-block">
+            <div class="dnc-admin-head">
+              <h2 class="dnc-admin-title is-blue">
+                <svg class="dnc-svg"><use href="#icon-inbox"></use></svg>
+                Kotak Masuk: Pengajuan Ganti Email
+              </h2>
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nama Member</th>
+                    <th>Email Lama</th>
+                    <th class="is-blue">Email Baru</th>
+                    <th class="dnc-text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tbody-email-req"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Kelola Pengumuman Dashboard -->
+          <div class="dnc-admin-block">
+            <div class="dnc-admin-head">
+              <div>
+                <h2 class="dnc-admin-title is-teal">
+                  <svg class="dnc-svg"><use href="#icon-megaphone"></use></svg>
+                  Kelola Pengumuman Dashboard
+                </h2>
+                <p class="dnc-page-sub">Sampaikan informasi terbaru kepada seluruh member.</p>
+              </div>
+              <button type="button" id="dnc-btn-add-ann" class="dnc-btn dnc-btn-teal">
+                <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+                Buat Pengumuman
+              </button>
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Judul Pengumuman</th>
+                    <th class="dnc-text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tbody-admin-ann"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Manajemen Member + Copy Seluruh Email Terdaftar -->
+          <div class="dnc-admin-block">
+            <div class="dnc-admin-head">
+              <div>
+                <h2 class="dnc-admin-title is-yellow">
+                  <svg class="dnc-svg"><use href="#icon-users"></use></svg>
+                  Manajemen Member
+                </h2>
+                <p class="dnc-page-sub">Kelola data personal dan akses masuk member ke Portal.</p>
+              </div>
+              <div class="dnc-admin-actions">
+                <button type="button" id="dnc-btn-copy-emails" class="dnc-btn dnc-btn-indigo">
+                  <svg class="dnc-svg"><use href="#icon-copy"></use></svg>
+                  Copy Semua Email
                 </button>
-            </div>
-            
-            <div class="pt-2">
-                <h4 class="text-sm font-semibold text-blue-400 mb-3"><i class="fa-solid fa-envelope-open-text mr-1"></i> Ajukan Ganti Email</h4>
-                <input type="email" id="new-email-input" placeholder="Ketik email baru..." class="w-full bg-slate-900 border border-slate-600 text-white px-3 py-2 rounded-lg mb-2 focus:outline-none focus:border-blue-500 text-sm">
-                <p class="text-[10px] text-slate-400 mb-3 italic">Mohon tunggu 1 x 24 jam, jika belum bisa silahkan hubungi admin.</p>
-                <button onclick="submitEmailRequest()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 rounded-lg transition-colors text-sm shadow-lg">Kirim Pengajuan</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="login-view" class="h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 relative overflow-hidden transition-colors duration-500">
-        <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600 rounded-full mix-blend-screen filter blur-[128px] opacity-40 animate-pulse"></div>
-        <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600 rounded-full mix-blend-screen filter blur-[128px] opacity-40 animate-pulse" style="animation-delay: 2s;"></div>
-
-        <div class="glass-panel p-10 rounded-2xl w-full max-w-md z-10 transform transition-all">
-            <div class="text-center mb-8">
-                <i class="fa-solid fa-rocket text-4xl text-blue-500 mb-4 neon-shadow rounded-full p-2"></i>
-                <h1 class="text-3xl font-bold tracking-tight text-white">Portal GAS <span class="text-blue-500">DNC</span></h1>
-                <p class="text-sm text-gray-400 mt-2">Sistem Manajemen Resource Terpadu</p>
-            </div>
-            
-            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-6">
-                <div>
-                    <label class="block text-sm font-medium text-gray-300 mb-1">Email Pengguna</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><i class="fa-regular fa-envelope text-gray-500"></i></div>
-                        <input type="email" id="email" required class="block w-full pl-10 pr-3 py-3 border border-gray-600 rounded-lg bg-gray-800/50 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="contoh@email.com">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-300 mb-1">Kata Sandi</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><i class="fa-solid fa-lock text-gray-500"></i></div>
-                        <input type="password" id="password" required class="block w-full pl-10 pr-3 py-3 border border-gray-600 rounded-lg bg-gray-800/50 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="••••••••">
-                    </div>
-                </div>
-                
-                <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-all neon-shadow mt-4">
-                    MASUK SISTEM <i class="fa-solid fa-arrow-right ml-2 mt-0.5"></i>
+                <button type="button" id="dnc-btn-add-member" class="dnc-btn dnc-btn-yellow">
+                  <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+                  Tambah Member
                 </button>
+              </div>
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-table">
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Nama Lengkap</th>
+                    <th>Nama Produk</th>
+                    <th>No. Telepon</th>
+                    <th>Email Terdaftar</th>
+                    <th>Status</th>
+                    <th class="dnc-text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tbody-members"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
 
-                <div class="mt-4 text-center">
-                    <a href="#" onclick="forgotPassword(event)" class="text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">Lupa Kata Sandi?</a>
-                </div>
-            </form>
-        </div>
+        <footer class="dnc-footer">
+          <span class="dnc-footer-pill">
+            <svg class="dnc-svg"><use href="#icon-shield"></use></svg>
+            System Crafted by DigitalNetCare@copyright
+          </span>
+        </footer>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation Bar HP -->
+    <nav class="dnc-tabbar-hp" aria-label="Navigasi Mobile">
+      <button type="button" class="dnc-tab-item active" data-menu="m1">
+        <svg class="dnc-svg"><use href="#icon-home"></use></svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="dnc-tab-item" data-menu="m2">
+        <svg class="dnc-svg"><use href="#icon-wrench"></use></svg>
+        <span>Tools</span>
+      </button>
+      <button type="button" class="dnc-tab-item" data-menu="m3">
+        <svg class="dnc-svg"><use href="#icon-graduation"></use></svg>
+        <span>Media</span>
+      </button>
+      <button type="button" class="dnc-tab-item" data-menu="m4">
+        <svg class="dnc-svg"><use href="#icon-layers"></use></svg>
+        <span>Galeri</span>
+      </button>
+      <button type="button" id="dnc-tab-lainnya" class="dnc-tab-item">
+        <svg class="dnc-svg"><use href="#icon-more"></use></svg>
+        <span>Lainnya</span>
+      </button>
+    </nav>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_APP_SHELL ===== -->
+
+  <!-- ===== BLOK: DNC_MODAL_TOAST ===== -->
+  <div id="dnc-overlay" class="dnc-overlay dnc-disembunyikan" role="status" aria-live="polite">
+    <div class="dnc-spinner"></div>
+    <span id="dnc-overlay-text" class="dnc-overlay-text">MEMPROSES...</span>
+  </div>
+
+  <!-- In-App Media Viewer -->
+  <div id="dnc-media-viewer" class="dnc-viewer-modal dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-viewer-title">
+    <div class="dnc-viewer-head">
+      <h3 id="dnc-viewer-title" class="dnc-viewer-title dnc-truncate">Media Viewer</h3>
+      <button type="button" id="dnc-btn-close-viewer" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+        <svg class="dnc-svg"><use href="#icon-x"></use></svg>
+        Tutup Layar
+      </button>
     </div>
-
-    <div id="dashboard-wrapper" class="hidden flex-col h-screen w-full relative">
-        
-        <header class="glass-nav text-white z-50 sticky top-0 transition-colors duration-300">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between h-16 items-center">
-                    
-                    <div class="flex-shrink-0 flex items-center cursor-pointer" onclick="switchView('dashboard')">
-                        <div class="w-8 h-8 rounded bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center mr-3 neon-shadow">
-                            <i class="fa-solid fa-rocket text-white text-sm"></i>
-                        </div>
-                        <span class="font-bold text-xl tracking-tight">Portal GAS <span class="text-blue-400">DNC</span></span>
-                    </div>
-
-                    <nav class="hidden md:flex space-x-8">
-                        <button onclick="switchView('dashboard')" class="nav-btn text-gray-300 hover:text-white px-3 py-2 text-sm font-medium nav-link active" data-target="dashboard">Dashboard</button>
-                        <button onclick="switchView('tools')" class="nav-btn text-gray-300 hover:text-white px-3 py-2 text-sm font-medium nav-link" data-target="tools">Tools Gas Builder</button>
-                        <button onclick="switchView('media')" class="nav-btn text-gray-300 hover:text-white px-3 py-2 text-sm font-medium nav-link" data-target="media">Media Pembelajaran</button>
-                        <button onclick="switchView('galeri')" class="nav-btn text-gray-300 hover:text-white px-3 py-2 text-sm font-medium nav-link" data-target="galeri">Galeri Apps DNC</button>
-                        <button onclick="switchView('admin')" class="nav-btn admin-feature hidden text-yellow-500 hover:text-yellow-400 px-3 py-2 text-sm font-medium nav-link" data-target="admin">Kelola Akses</button>
-                    </nav>
-
-                    <div class="hidden md:flex items-center space-x-3">
-                        <button class="text-gray-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800 mr-2"><i class="fa-regular fa-bell text-xl"></i></button>
-                        
-                        <div onclick="openProfile()" class="flex items-center space-x-3 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 cursor-pointer hover:bg-slate-700 transition-colors">
-                            <div class="relative">
-                                <i class="fa-solid fa-circle-user text-3xl text-blue-400 bg-transparent rounded-full"></i>
-                                <div id="ui-status-dot" class="absolute bottom-0 right-0 h-2.5 w-2.5 bg-green-500 rounded-full border-2 border-slate-800 hidden"></div>
-                            </div>
-                            <div class="flex flex-col text-left justify-center h-full max-w-[120px]">
-                                <span id="ui-name" class="text-sm font-semibold text-white truncate block w-full"></span>
-                                <span id="ui-role" class="text-[10px] text-blue-300 uppercase tracking-wider font-bold block mt-0.5"></span>
-                            </div>
-                        </div>
-
-                        <button onclick="confirmLogout()" class="ml-2 text-gray-400 hover:text-red-400 transition-colors p-2 rounded-full hover:bg-slate-800" title="Keluar"><i class="fa-solid fa-power-off text-lg"></i></button>
-                    </div>
-
-                    <div class="flex items-center md:hidden space-x-2">
-                        <button onclick="toggleMobileMenu()" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-slate-800 focus:outline-none">
-                            <i id="mobile-menu-icon" class="fa-solid fa-bars text-2xl"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div id="mobile-menu" class="hidden md:hidden bg-slate-900 border-t border-slate-800 shadow-2xl absolute w-full z-40">
-                <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-                    <button onclick="switchView('dashboard')" class="w-full text-left text-blue-400 block px-3 py-2 rounded-md text-base font-medium bg-slate-800 nav-btn-mobile" data-target="dashboard">Dashboard</button>
-                    <button onclick="switchView('tools')" class="w-full text-left text-gray-300 hover:bg-slate-800 block px-3 py-2 rounded-md text-base font-medium nav-btn-mobile" data-target="tools">Tools Gas Builder</button>
-                    <button onclick="switchView('media')" class="w-full text-left text-gray-300 hover:bg-slate-800 block px-3 py-2 rounded-md text-base font-medium nav-btn-mobile" data-target="media">Media Pembelajaran</button>
-                    <button onclick="switchView('galeri')" class="w-full text-left text-gray-300 hover:bg-slate-800 block px-3 py-2 rounded-md text-base font-medium nav-btn-mobile" data-target="galeri">Galeri Apps DNC</button>
-                    <button onclick="switchView('admin')" class="w-full text-left admin-feature hidden text-yellow-500 hover:bg-slate-800 block px-3 py-2 rounded-md text-base font-medium nav-btn-mobile" data-target="admin">Kelola Akses</button>
-                </div>
-                <div class="pt-4 pb-3 border-t border-slate-800">
-                    <div class="flex items-center px-5 cursor-pointer" onclick="openProfile()">
-                        <div class="flex-shrink-0"><i class="fa-solid fa-circle-user text-3xl text-blue-400 bg-transparent rounded-full"></i></div>
-                        <div class="ml-3">
-                            <div id="mobile-ui-name" class="text-base font-medium leading-none text-white">Member</div>
-                            <div class="text-sm font-medium leading-none text-gray-400 mt-1">Lihat Profil & Ganti Email</div>
-                        </div>
-                    </div>
-                    <div class="mt-4 px-5">
-                        <button onclick="confirmLogout()" class="w-full bg-slate-800 py-2 rounded-lg text-red-400 hover:bg-slate-700 flex justify-center items-center font-medium">
-                            <i class="fa-solid fa-power-off mr-2"></i> Keluar
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </header>
-
-        <main class="flex-1 overflow-y-auto w-full transition-colors duration-300 relative">
-            <div class="max-w-7xl mx-auto p-6 scroll-smooth">
-                
-                <div id="view-dashboard" class="view-section active">
-                    <div class="relative rounded-2xl shadow-lg mb-8 overflow-hidden bg-slate-800 border border-slate-700 p-8 z-10 transition-colors">
-                        <div class="absolute top-0 right-0 w-full h-full bg-gradient-to-r from-transparent via-blue-900/10 to-indigo-900/10 opacity-50 -z-10"></div>
-                        <div class="absolute -top-24 -right-24 w-64 h-64 bg-blue-600 rounded-full mix-blend-screen filter blur-3xl opacity-20"></div>
-
-                        <div class="relative z-10 flex flex-col md:flex-row items-center justify-between">
-                            <div>
-                                <h2 class="text-3xl font-extrabold text-white mb-2 flex items-center">
-                                    Selamat Datang, <span id="hero-name" class="ml-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400 skeleton w-32 h-8 inline-block rounded"></span>!
-                                </h2>
-                                <p class="text-slate-300 text-sm md:text-base max-w-xl">Akses seluruh ekosistem digital Anda. Kelola materi pembelajaran, akses tools, dan tingkatkan skill anda dalam membuat WebApp.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                        <div class="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 p-6 flex items-center relative overflow-hidden">
-                            <div class="absolute w-2 h-full left-0 top-0 bg-blue-500"></div>
-                            <div class="p-4 rounded-xl bg-blue-900/30 text-blue-400 mr-5"><i class="fa-solid fa-graduation-cap text-2xl"></i></div>
-                            <div>
-                                <p class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1">Media Pembelajaran</p>
-                                <h4 id="stat-materi" class="text-3xl font-bold text-white skeleton w-16 h-8 rounded">0</h4>
-                            </div>
-                        </div>
-                        <div class="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 p-6 flex items-center relative overflow-hidden">
-                            <div class="absolute w-2 h-full left-0 top-0 bg-indigo-500"></div>
-                            <div class="p-4 rounded-xl bg-indigo-900/30 text-indigo-400 mr-5"><i class="fa-solid fa-layer-group text-2xl"></i></div>
-                            <div>
-                                <p class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1">Galeri Apps DNC</p>
-                                <h4 id="stat-template" class="text-3xl font-bold text-white skeleton w-16 h-8 rounded">0</h4>
-                            </div>
-                        </div>
-                        <div class="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 p-6 flex items-center relative overflow-hidden">
-                            <div class="absolute w-2 h-full left-0 top-0 bg-teal-500"></div>
-                            <div class="p-4 rounded-xl bg-teal-900/30 text-teal-400 mr-5"><i class="fa-solid fa-bullhorn text-2xl"></i></div>
-                            <div>
-                                <p class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1">Pengumuman</p>
-                                <h4 id="stat-pengumuman" class="text-3xl font-bold text-white skeleton w-16 h-8 rounded">0</h4>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 overflow-hidden mb-8">
-                        <div class="px-6 py-5 border-b border-slate-700 flex justify-between items-center bg-slate-800/50">
-                            <h3 class="font-bold text-white text-lg flex items-center"><i class="fa-solid fa-rss text-blue-400 mr-2"></i> Papan Informasi</h3>
-                            <button onclick="fetchData('dashboard')" class="text-sm bg-slate-700 border border-slate-600 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg shadow-sm transition-colors flex items-center">
-                                <i class="fa-solid fa-rotate-right mr-1"></i> Segarkan
-                            </button>
-                        </div>
-                        <div id="announcement-container" class="divide-y divide-slate-700"></div>
-                    </div>
-                </div>
-
-                <div id="view-tools" class="view-section">
-                    <div class="flex justify-between items-center mb-6">
-                        <div>
-                            <h2 class="text-2xl font-bold text-white">Tools Gas Builder</h2>
-                            <p class="text-slate-400 text-sm mt-1">Daftar tautan GEMs dan utilitas script.</p>
-                        </div>
-                        <button onclick="adminAddTool()" class="admin-feature hidden bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg transition-colors">
-                            <i class="fa-solid fa-plus mr-1"></i> Tautkan Tool Baru
-                        </button>
-                    </div>
-                    <div id="container-tools" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
-                </div>
-
-                <div id="view-media" class="view-section">
-                    <div class="flex justify-between items-center mb-6">
-                        <div>
-                            <h2 class="text-2xl font-bold text-white">Media Pembelajaran</h2>
-                            <p class="text-slate-400 text-sm mt-1">Akses video, PDF, dan modul pembelajaran.</p>
-                        </div>
-                        <button onclick="adminAddMedia()" class="admin-feature hidden bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg transition-colors">
-                            <i class="fa-solid fa-upload mr-1"></i> Upload Media
-                        </button>
-                    </div>
-                    <div id="container-media" class="flex flex-col gap-6"></div>
-                </div>
-
-                <div id="view-galeri" class="view-section">
-                    <div class="flex justify-between items-center mb-6">
-                        <div>
-                            <h2 class="text-2xl font-bold text-white">Galeri Apps DNC</h2>
-                            <p class="text-slate-400 text-sm mt-1">Jelajahi template WebApp dan project terstruktur.</p>
-                        </div>
-                        <button onclick="adminAddApp()" class="admin-feature hidden bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg transition-colors">
-                            <i class="fa-solid fa-folder-plus mr-1"></i> Upload App
-                        </button>
-                    </div>
-                    <div id="container-galeri" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
-                </div>
-
-                <div id="view-admin" class="view-section">
-                    
-                    <div class="mb-10">
-                        <h2 class="text-2xl font-bold text-blue-400 mb-4"><i class="fa-solid fa-inbox mr-2"></i> Kotak Masuk: Pengajuan Ganti Email</h2>
-                        <div class="bg-slate-800 rounded-xl shadow-sm border border-slate-700 overflow-hidden overflow-x-auto">
-                            <table class="min-w-full divide-y divide-slate-700">
-                                <thead class="bg-slate-900/50">
-                                    <tr>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Tanggal</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Nama Member</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Email Lama</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-blue-400 uppercase">Email Baru</th>
-                                        <th class="px-6 py-4 text-right text-xs font-semibold text-slate-400 uppercase">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="container-email-requests" class="divide-y divide-slate-700"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="mb-10">
-                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
-                            <div class="mb-4 md:mb-0">
-                                <h2 class="text-2xl font-bold text-teal-400"><i class="fa-solid fa-bullhorn mr-2"></i> Kelola Pengumuman Dashboard</h2>
-                                <p class="text-slate-400 text-sm mt-1">Sampaikan informasi terbaru kepada seluruh member.</p>
-                            </div>
-                            <button onclick="adminAddAnnouncement()" class="bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg transition-colors shrink-0">
-                                <i class="fa-solid fa-plus mr-1"></i> Buat Pengumuman
-                            </button>
-                        </div>
-                        <div class="bg-slate-800 rounded-xl shadow-sm border border-slate-700 overflow-hidden overflow-x-auto">
-                            <table class="min-w-full divide-y divide-slate-700">
-                                <thead class="bg-slate-900/50">
-                                    <tr>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase w-48">Tanggal</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Judul Pengumuman</th>
-                                        <th class="px-6 py-4 text-right text-xs font-semibold text-slate-400 uppercase w-32">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="container-admin-announcements" class="divide-y divide-slate-700"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="mb-10">
-                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
-                            <div class="mb-4 md:mb-0">
-                                <h2 class="text-2xl font-bold text-yellow-500"><i class="fa-solid fa-users mr-2"></i> Manajemen Member</h2>
-                                <p class="text-slate-400 text-sm mt-1">Kelola data personal dan akses masuk member ke Portal.</p>
-                            </div>
-                            <button onclick="adminAddMember()" class="bg-yellow-600 hover:bg-yellow-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg transition-colors shrink-0">
-                                <i class="fa-solid fa-user-plus mr-1"></i> Tambah Member
-                            </button>
-                        </div>
-                        <div class="bg-slate-800 rounded-xl shadow-sm border border-slate-700 overflow-hidden overflow-x-auto">
-                            <table class="min-w-full divide-y divide-slate-700">
-                                <thead class="bg-slate-900/50">
-                                    <tr>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase w-16">No.</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Nama Lengkap</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Nama Produk</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">No. Telepon</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Email Terdaftar</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Kata Sandi</th>
-                                        <th class="px-6 py-4 text-right text-xs font-semibold text-slate-400 uppercase">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="container-members" class="divide-y divide-slate-700"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
-                            <div class="mb-4 md:mb-0">
-                                <h2 class="text-2xl font-bold text-indigo-400"><i class="fa-solid fa-link mr-2"></i> Integrasi Sistem (Auto-Register)</h2>
-                                <p class="text-slate-400 text-sm mt-1">Tarik data member otomatis dari Google Spreadsheet lain.</p>
-                            </div>
-                            <button onclick="adminAddIntegration()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg transition-colors shrink-0">
-                                Tambah Integrasi
-                            </button>
-                        </div>
-                        <div class="bg-slate-800 rounded-xl shadow-sm border border-slate-700 overflow-hidden overflow-x-auto">
-                            <table class="min-w-full divide-y divide-slate-700">
-                                <thead class="bg-slate-900/50">
-                                    <tr>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">ID Spreadsheet</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Filter Keyword</th>
-                                        <th class="px-6 py-4 text-right text-xs font-semibold text-slate-400 uppercase">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="container-integrations" class="divide-y divide-slate-700"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="text-center pb-6 mt-16">
-                    <div class="inline-flex items-center justify-center px-4 py-1.5 border border-slate-700 rounded-full bg-slate-800 shadow-sm text-xs font-medium text-slate-400">
-                        <i class="fa-solid fa-shield-halved mr-1.5 text-slate-500"></i> System Crafted by DigitalNetCare @copyright
-                    </div>
-                </div>
-
-            </div>
-        </main>
+    <div class="dnc-viewer-body">
+      <iframe id="dnc-viewer-frame" class="dnc-viewer-frame" allowfullscreen allow="autoplay"></iframe>
     </div>
+  </div>
 
-    <script>
-        const Toast = Swal.mixin({
-            toast: true, position: 'top-end', showConfirmButton: false,
-            timer: 3000, timerProgressBar: true, background: '#1e293b', color: '#fff'
-        });
+  <!-- 1 Modal Dinamis Utama (Profil Saya, Copy Email, CRUD, Detail App) -->
+  <div id="dnc-modal" class="dnc-modal-backdrop dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-modal-judul">
+    <div class="dnc-modal-dialog">
+      <div class="dnc-modal-header">
+        <h3 id="dnc-modal-judul" class="dnc-modal-title">Modal</h3>
+        <button type="button" id="dnc-modal-tutup" class="dnc-modal-close" aria-label="Tutup">
+          <svg class="dnc-svg"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+      <div id="dnc-modal-isi" class="dnc-modal-body"></div>
+      <div id="dnc-modal-aksi" class="dnc-modal-footer"></div>
+    </div>
+  </div>
 
-        function showLoading(text) {
-            const overlay = document.getElementById('page-overlay');
-            document.getElementById('overlay-text').textContent = text;
-            overlay.style.display = 'flex';
-        }
-        function hideLoading() { document.getElementById('page-overlay').style.display = 'none'; }
+  <!-- Modal Konfirmasi -->
+  <div id="dnc-konfirmasi" class="dnc-modal-backdrop dnc-disembunyikan" role="alertdialog" aria-modal="true" aria-labelledby="dnc-konf-judul">
+    <div class="dnc-modal-dialog is-sm">
+      <div class="dnc-modal-header">
+        <h3 id="dnc-konf-judul" class="dnc-modal-title">Konfirmasi</h3>
+        <button type="button" id="dnc-konf-tutup" class="dnc-modal-close" aria-label="Tutup">
+          <svg class="dnc-svg"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+      <div id="dnc-konf-pesan" class="dnc-modal-body"></div>
+      <div class="dnc-modal-footer">
+        <button type="button" id="dnc-konf-batal" class="dnc-btn dnc-btn-secondary">Batal</button>
+        <button type="button" id="dnc-konf-ok" class="dnc-btn dnc-btn-danger-solid">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
 
-        function switchView(targetId) {
-            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
-            const targetView = document.getElementById('view-' + targetId);
-            if(targetView) targetView.classList.add('active');
+  <!-- Bottom Sheet Lainnya (HP) -->
+  <div id="dnc-sheet-lainnya" class="dnc-sheet-backdrop dnc-disembunyikan" role="dialog" aria-modal="true" aria-label="Menu Lainnya">
+    <div class="dnc-sheet-panel">
+      <div class="dnc-sheet-handle"></div>
+      <button type="button" class="dnc-sheet-item is-admin dnc-admin-only dnc-disembunyikan" data-menu="m5">
+        <svg class="dnc-svg"><use href="#icon-users"></use></svg>
+        <span>Kelola Akses</span>
+      </button>
+      <button type="button" id="dnc-sheet-profil" class="dnc-sheet-item">
+        <svg class="dnc-svg"><use href="#icon-user"></use></svg>
+        <span>Profil Saya &amp; Ganti Email</span>
+      </button>
+      <button type="button" id="dnc-sheet-logout" class="dnc-sheet-item danger">
+        <svg class="dnc-svg"><use href="#icon-power"></use></svg>
+        <span>Keluar</span>
+      </button>
+      <button type="button" id="dnc-sheet-tutup" class="dnc-btn dnc-btn-secondary dnc-btn-block" style="margin-top:4px;">Tutup</button>
+    </div>
+  </div>
 
-            document.querySelectorAll('.nav-btn').forEach(btn => {
-                if(btn.dataset.target === targetId) { btn.classList.add('active', 'text-white'); btn.classList.remove('text-gray-300'); }
-                else { btn.classList.remove('active', 'text-white'); btn.classList.add('text-gray-300'); }
-            });
-            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
-                if(btn.dataset.target === targetId) { btn.classList.replace('text-gray-300', 'text-blue-400'); btn.classList.replace('bg-transparent', 'bg-slate-800'); }
-                else { btn.classList.replace('text-blue-400', 'text-gray-300'); }
-            });
+  <!-- Wadah Toast -->
+  <div id="dnc-toast-wrap" class="dnc-toast-wrap" aria-live="polite"></div>
+  <!-- ===== AKHIR BLOK: DNC_MODAL_TOAST ===== -->
 
-            document.getElementById('mobile-menu').classList.add('hidden');
-            document.getElementById('mobile-menu-icon').classList.replace('fa-xmark', 'fa-bars');
-
-            fetchData(targetId);
-        }
-
-        function toggleMobileMenu() {
-            const menu = document.getElementById('mobile-menu');
-            const icon = document.getElementById('mobile-menu-icon');
-            menu.classList.toggle('hidden');
-            if (menu.classList.contains('hidden')) icon.classList.replace('fa-xmark', 'fa-bars');
-            else icon.classList.replace('fa-bars', 'fa-xmark');
-        }
-
-        function openProfile() {
-            if(!window.currentUserData) return;
-            document.getElementById('profile-name').textContent = window.currentUserData.name;
-            document.getElementById('profile-phone').textContent = window.currentUserData.phone || '-';
-            document.getElementById('profile-email').textContent = window.currentUserData.email;
-            document.getElementById('new-email-input').value = '';
-            
-            const isMember = window.currentUserData.nama_produk !== "Administrator";
-            document.getElementById('btn-edit-name').style.display = isMember ? 'block' : 'none';
-            document.getElementById('btn-edit-phone').style.display = isMember ? 'block' : 'none';
-            document.getElementById('btn-change-password').style.display = isMember ? 'flex' : 'none';
-
-            document.getElementById('profile-modal').classList.remove('hidden');
-            document.getElementById('mobile-menu').classList.add('hidden');
-            document.getElementById('mobile-menu-icon').classList.replace('fa-xmark', 'fa-bars');
-        }
-        function closeProfile() { document.getElementById('profile-modal').classList.add('hidden'); }
-        
-        function editProfileName() {
-            Swal.fire({
-                title: 'Ganti Nama Lengkap',
-                input: 'text',
-                inputValue: window.currentUserData.name,
-                showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
-                background: '#1e293b', color: '#fff'
-            }).then(res => {
-                if(res.isConfirmed && res.value.trim() !== '') {
-                    showLoading('Menyimpan...');
-                    google.script.run.withSuccessHandler(response => {
-                        const parsed = JSON.parse(response);
-                        hideLoading();
-                        if(parsed.success) {
-                            window.currentUserData.name = parsed.data.name;
-                            setupRoleUI(window.currentUserData.nama_produk);
-                            openProfile();
-                            Toast.fire({icon: 'success', title: parsed.message});
-                        }
-                    }).updateProfile({id: window.currentUserData.id, name: res.value.trim()});
-                }
-            });
-        }
-
-        function editProfilePhone() {
-            Swal.fire({
-                title: 'Ganti Nomor Handphone',
-                input: 'text',
-                inputValue: window.currentUserData.phone || '',
-                showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
-                background: '#1e293b', color: '#fff'
-            }).then(res => {
-                if(res.isConfirmed && res.value.trim() !== '') {
-                    showLoading('Menyimpan...');
-                    google.script.run.withSuccessHandler(response => {
-                        const parsed = JSON.parse(response);
-                        hideLoading();
-                        if(parsed.success) {
-                            window.currentUserData.phone = parsed.data.phone;
-                            openProfile();
-                            Toast.fire({icon: 'success', title: parsed.message});
-                        }
-                    }).updateProfile({id: window.currentUserData.id, phone: res.value.trim()});
-                }
-            });
-        }
-
-        function changePassword() {
-            Swal.fire({
-                title: 'Ganti Kata Sandi',
-                html: '<input id="swal-pass1" type="password" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Kata Sandi Lama">' +
-                      '<input id="swal-pass2" type="password" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Kata Sandi Baru">',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Update', background: '#1e293b', color: '#fff',
-                preConfirm: () => { 
-                    const oldP = document.getElementById('swal-pass1').value;
-                    const newP = document.getElementById('swal-pass2').value;
-                    if(!oldP || !newP) { Swal.showValidationMessage('Mohon isi semua bidang.'); return false; }
-                    return { id: window.currentUserData.id, oldPassword: oldP, newPassword: newP };
-                }
-            }).then((res) => {
-                if (res.isConfirmed) {
-                    showLoading('Memperbarui...');
-                    google.script.run.withSuccessHandler((response) => {
-                        hideLoading();
-                        const parsed = JSON.parse(response);
-                        if(parsed.success) {
-                            Toast.fire({ icon: 'success', title: parsed.message });
-                        } else {
-                            Swal.fire({icon: 'error', title: 'Gagal', text: parsed.message, background: '#1e293b', color: '#fff'});
-                        }
-                    }).updatePassword(res.value);
-                }
-            });
-        }
-
-        function submitEmailRequest() {
-            const newEmail = document.getElementById('new-email-input').value.trim();
-            if(!newEmail) return Toast.fire({icon: 'warning', title: 'Silakan isi email baru.'});
-            
-            showLoading('Mengirim Pengajuan...');
-            google.script.run.withSuccessHandler(res => {
-                hideLoading(); closeProfile();
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Berhasil',
-                    text: JSON.parse(res).message,
-                    background: '#1e293b', color: '#fff'
-                });
-            }).requestEmailChange({
-                memberId: window.currentUserData.id,
-                name: window.currentUserData.name,
-                oldEmail: window.currentUserData.email,
-                newEmail: newEmail
-            });
-        }
-        
-        function forgotPassword(e) {
-            e.preventDefault();
-            Swal.fire({
-                title: 'Lupa Kata Sandi?',
-                text: 'Silakan masukkan email terdaftar Anda untuk memulihkan akses.',
-                input: 'email',
-                inputPlaceholder: 'contoh@email.com',
-                showCancelButton: true,
-                confirmButtonText: 'Kirim Permintaan',
-                cancelButtonText: 'Batal',
-                background: '#1e293b',
-                color: '#fff',
-                inputValidator: (value) => {
-                    if (!value) {
-                        return 'Email wajib diisi!';
-                    }
-                }
-            }).then((result) => {
-                if (result.isConfirmed && result.value) {
-                    showLoading('Memvalidasi Email...');
-                    google.script.run
-                        .withSuccessHandler((response) => {
-                            hideLoading();
-                            try {
-                                const res = JSON.parse(response);
-                                if (res.success) {
-                                    Swal.fire({icon: 'success', title: 'Berhasil!', text: res.message, background: '#1e293b', color: '#fff'});
-                                } else {
-                                    Swal.fire({icon: 'error', title: 'Tidak Ditemukan', text: res.message, background: '#1e293b', color: '#fff'});
-                                }
-                            } catch (e) {
-                                Swal.fire('Error', 'Gagal memproses respon server.', 'error');
-                            }
-                        })
-                        .withFailureHandler(() => {
-                            hideLoading();
-                            Swal.fire('Error', 'Gagal menghubungi server.', 'error');
-                        })
-                        .requestPasswordReset(result.value.trim());
-                }
-            });
-        }
-
-        function handleLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById('email').value.trim();
-            const password = document.getElementById('password').value;
-            showLoading('VERIFIKASI KREDENSIAL...');
-
-            google.script.run.withSuccessHandler((response) => {
-                try {
-                    const res = JSON.parse(response);
-                    if(res.success) {
-                        window.currentUserData = res.data;
-                        sessionStorage.setItem('dnc_session_token', res.data.token);
-                        
-                        setupRoleUI(res.data.nama_produk);
-                        document.getElementById('login-view').classList.add('hidden');
-                        document.getElementById('dashboard-wrapper').classList.remove('hidden');
-                        document.getElementById('dashboard-wrapper').classList.add('flex');
-                        switchView('dashboard');
-                        setTimeout(() => { hideLoading(); Toast.fire({ icon: 'success', title: res.message }); }, 500);
-                    } else { 
-                        hideLoading(); Toast.fire({ icon: 'error', title: res.message }); 
-                    }
-                } catch(err) { hideLoading(); Toast.fire({ icon: 'error', title: "Terjadi kesalahan respon server." }); }
-            }).withFailureHandler(() => { hideLoading(); Toast.fire({ icon: 'error', title: "Koneksi ke Supabase gagal." }); })
-            .verifyLogin({email: email, password: password}); 
-        }
-
-        function getSessionToken() { return sessionStorage.getItem('dnc_session_token'); }
-
-        function forceLogout() {
-            sessionStorage.removeItem('dnc_session_token');
-            window.currentUserData = null;
-            document.getElementById('dashboard-wrapper').classList.remove('flex');
-            document.getElementById('dashboard-wrapper').classList.add('hidden');
-            document.getElementById('login-view').classList.remove('hidden');
-            document.getElementById('loginForm').reset();
-        }
-
-        function setupRoleUI(role) {
-            const data = window.currentUserData;
-            document.querySelectorAll('#ui-name').forEach(el => { el.textContent = data.name; el.classList.remove('skeleton'); });
-            document.querySelectorAll('#ui-role').forEach(el => { el.textContent = data.nama_produk || 'Akses Basic'; el.classList.remove('skeleton'); });
-            
-            let heroName = document.getElementById('hero-name');
-            if(heroName) {
-                heroName.textContent = data.name;
-                heroName.classList.remove('skeleton');
-            }
-            
-            document.getElementById('ui-status-dot').classList.remove('hidden');
-            document.getElementById('mobile-ui-name').textContent = data.name;
-
-            const isAdmin = (data.email === "digitalnetcarecopyright@gmail.com" || data.nama_produk === "Administrator");
-            document.querySelectorAll('.admin-feature').forEach(el => {
-                if(isAdmin) el.classList.remove('hidden'); else el.classList.add('hidden');
-            });
-        }
-
-        function fetchData(view) {
-            if(view === 'dashboard') {
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && res.data) {
-                            document.getElementById("stat-materi").textContent = res.data.materi_count !== undefined ? res.data.materi_count : 0;
-                            document.getElementById("stat-template").textContent = res.data.template_count !== undefined ? res.data.template_count : 0;
-                            document.getElementById("stat-pengumuman").textContent = res.data.pengumuman_count !== undefined ? res.data.pengumuman_count : 0;
-                            
-                            document.getElementById("stat-materi").classList.remove('skeleton');
-                            document.getElementById("stat-template").classList.remove('skeleton');
-                            document.getElementById("stat-pengumuman").classList.remove('skeleton');
-                        }
-                    } catch(e) {}
-                }).getStats(); 
-                
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            const container = document.getElementById('announcement-container');
-                            if(res.data.length === 0) {
-                                container.innerHTML = `<div class="p-6 text-center text-slate-500 text-sm">Belum ada pengumuman.</div>`; return;
-                            }
-                            container.innerHTML = res.data.map(item => `
-                                <div class="p-6 hover:bg-slate-800/40 transition-colors">
-                                    <div class="flex justify-between items-start mb-2">
-                                        <h4 class="font-bold text-white">${item.title}</h4>
-                                        <span class="text-xs font-semibold text-teal-400 bg-teal-900/30 px-2 py-1 rounded-full"><i class="fa-regular fa-clock mr-1"></i> ${item.date}</span>
-                                    </div>
-                                    <p class="text-slate-300 text-sm mt-2 leading-relaxed">${item.content}</p>
-                                </div>
-                            `).join('');
-                        }
-                    } catch(e) {}
-                }).getAnnouncements();
-            } 
-            else if (view === 'tools') {
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            const isAdmin = (window.currentUserData.email === "digitalnetcarecopyright@gmail.com" || window.currentUserData.nama_produk === "Administrator");
-                            document.getElementById('container-tools').innerHTML = res.data.map(item => `
-                                <div class="bg-slate-800 rounded-xl p-6 border border-slate-700 hover:border-blue-500 transition-colors group">
-                                    <div class="w-12 h-12 bg-blue-900/40 rounded-lg flex items-center justify-center text-blue-400 mb-4 group-hover:scale-110 transition-transform"><i class="fa-solid fa-wrench text-xl"></i></div>
-                                    <h3 class="text-lg font-bold text-white mb-2">${item.title}</h3>
-                                    <div class="flex items-center justify-between mt-4">
-                                        <a href="${item.link}" target="_blank" class="text-sm text-blue-400 hover:text-blue-300 font-medium">Buka Tool <i class="fa-solid fa-arrow-right ml-1"></i></a>
-                                        ${isAdmin ? `<button onclick="adminEditTool(${item.id}, '${item.title.replace(/'/g, "\\'")}', '${item.link}')" class="text-xs bg-yellow-600/20 hover:bg-yellow-600 text-yellow-400 hover:text-white px-2.5 py-1 rounded-lg transition-colors flex items-center"><i class="fa-solid fa-pen-to-square mr-1"></i> Edit</button>` : ''}
-                                    </div>
-                                </div>
-                            `).join('');
-                        }
-                    } catch(e) {}
-                }).getTools();
-            }
-            else if (view === 'media') {
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            const isAdmin = (window.currentUserData.email === "digitalnetcarecopyright@gmail.com" || window.currentUserData.nama_produk === "Administrator");
-                            const types = ['Video', 'PDF', 'Slide', 'Template Prompt', 'Template Coding'];
-                            let htmlContent = '';
-                            types.forEach(type => {
-                                const filteredMedia = res.data.filter(m => m.type === type);
-                                if(filteredMedia.length > 0) {
-                                    let sectionTitle = type === 'Video' ? '🎥 Video Pembelajaran' : (type === 'PDF' ? '📄 Modul PDF' : (type === 'Slide' ? '📊 Slide Presentasi' : (type === 'Template Prompt' ? '🤖 Template Prompt' : '💻 Template Coding')));
-                                    htmlContent += `
-                                        <div class="mb-4">
-                                            <h3 class="text-lg font-bold text-slate-300 mb-4 border-b border-slate-700 pb-2">${sectionTitle}</h3>
-                                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                                ${filteredMedia.map(item => `
-                                                    <div class="bg-slate-800 rounded-xl p-5 border border-slate-700 hover:border-indigo-500 transition-colors flex items-start space-x-4">
-                                                        <div class="w-14 h-14 bg-indigo-900/40 rounded-lg flex items-center justify-center text-indigo-400 shrink-0">
-                                                            <i class="fa-solid ${item.type === 'Video' ? 'fa-video' : (item.type === 'Slide' ? 'fa-person-chalkboard' : (item.type === 'PDF' ? 'fa-file-pdf' : (item.type === 'Template Prompt' ? 'fa-comment-dots' : 'fa-file-code')))} text-2xl"></i>
-                                                        </div>
-                                                        <div class="flex-1 min-w-0">
-                                                            <h3 class="font-bold text-white leading-tight mb-1 truncate">${item.title}</h3>
-                                                            <span class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded">${item.type}</span>
-                                                            <div class="flex items-center justify-between mt-3">
-                                                                <button onclick="openMediaViewer('${item.link}', '${item.title.replace(/'/g, "\\'")}')" class="text-sm text-indigo-400 hover:text-indigo-300 font-medium text-left"><i class="fa-solid fa-play mr-1"></i> Buka Materi</button>
-                                                                ${isAdmin ? `<button onclick="adminEditMedia(${item.id}, '${item.title.replace(/'/g, "\\'")}', '${item.type}', '${item.link}')" class="text-xs bg-yellow-600/20 hover:bg-yellow-600 text-yellow-400 hover:text-white px-2.5 py-1 rounded-lg transition-colors flex items-center"><i class="fa-solid fa-pen-to-square mr-1"></i> Edit</button>` : ''}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                `).join('')}
-                                            </div>
-                                        </div>
-                                    `;
-                                }
-                            });
-                            document.getElementById('container-media').innerHTML = htmlContent || `<p class="text-slate-500 italic">Belum ada media pembelajaran.</p>`;
-                        }
-                    } catch(e) {}
-                }).getMedia();
-            }
-            else if (view === 'galeri') {
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            window.currentAppsData = res.data; // Menyimpan data sementara untuk fungsi popup
-                            document.getElementById('container-galeri').innerHTML = res.data.map(item => `
-                                <div class="bg-slate-800 rounded-xl overflow-hidden border border-slate-700 hover:border-teal-500 transition-colors flex flex-col group">
-                                    <div class="h-40 bg-slate-900 relative overflow-hidden flex items-center justify-center">
-                                        ${item.image ? `<img src="${item.image}" alt="${item.title}" onerror="this.onerror=null; this.src='https://via.placeholder.com/600x400/1e293b/3b82f6?text=Gambar+Tidak+Tersedia';" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">` : `<i class="fa-solid fa-code text-5xl text-slate-700"></i>`}
-                                    </div>
-                                    <div class="p-6 flex-1 flex flex-col relative z-10 bg-slate-800">
-                                        <h3 class="text-xl font-bold text-white mb-2">${item.title}</h3>
-                                        <p class="text-slate-400 text-sm flex-1 line-clamp-3">${item.desc}</p>
-                                        <button onclick="openAppDetail(${item.id})" class="mt-4 w-full bg-slate-700 hover:bg-slate-600 text-center text-white py-2 rounded-lg text-sm font-medium transition-colors">Lihat Detail App</button>
-                                    </div>
-                                </div>
-                            `).join('');
-                        }
-                    } catch(e) {}
-                }).getApps();
-            }
-            else if (view === 'admin') {
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            const container = document.getElementById('container-email-requests');
-                            if(res.data.length === 0) container.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-sm text-slate-500">Tidak ada pengajuan ganti email baru.</td></tr>`;
-                            else {
-                                container.innerHTML = res.data.map(req => `
-                                    <tr class="hover:bg-slate-800/50">
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">${req.date}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">${req.name}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400 line-through">${req.old_email}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-blue-400 font-bold">${req.new_email}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-                                            <button onclick="adminApproveEmail(${req.id})" class="text-green-400 hover:text-green-300 font-medium mr-3"><i class="fa-solid fa-check"></i> Terima</button>
-                                            <button onclick="adminRejectEmail(${req.id})" class="text-red-400 hover:text-red-300 font-medium"><i class="fa-solid fa-xmark"></i> Tolak</button>
-                                        </td>
-                                    </tr>
-                                `).join('');
-                            }
-                        }
-                    } catch(e) {}
-                }).getEmailRequests();
-
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            const container = document.getElementById('container-admin-announcements');
-                            if(res.data.length === 0) container.innerHTML = `<tr><td colspan="3" class="px-6 py-4 text-center text-sm text-slate-500">Belum ada pengumuman yang diposting.</td></tr>`;
-                            else {
-                                container.innerHTML = res.data.map(ann => `
-                                    <tr class="hover:bg-slate-800/50">
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">${ann.date}</td>
-                                        <td class="px-6 py-4 text-sm font-medium text-white truncate max-w-md">${ann.title}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-                                            <button onclick="adminRemoveAnnouncement(${ann.id})" class="text-red-400 hover:text-red-300 font-medium"><i class="fa-solid fa-trash"></i> Hapus</button>
-                                        </td>
-                                    </tr>
-                                `).join('');
-                            }
-                        }
-                    } catch(e) {}
-                }).getAnnouncements();
-
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            document.getElementById('container-members').innerHTML = res.data.map((member, index) => `
-                                <tr class="hover:bg-slate-800/50">
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">${index + 1}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">${member.name}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-blue-300 font-semibold">${member.nama_produk || '-'}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-300">${member.phone || '-'}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-300">${member.email}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-300 font-mono">${member.password}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-                                        <button onclick="adminEditMember(${member.id}, '${member.name}', '${member.phone || ''}', '${member.email}', '${member.nama_produk || ''}')" class="text-blue-400 hover:text-blue-300 font-medium mr-3"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                                        <button onclick="adminRemoveMember(${member.id})" class="text-red-400 hover:text-red-300 font-medium"><i class="fa-solid fa-trash"></i> Cabut</button>
-                                    </td>
-                                </tr>
-                            `).join('');
-                        }
-                    } catch(e) {}
-                }).getMembers();
-
-                google.script.run.withSuccessHandler((resText) => {
-                    try {
-                        const res = JSON.parse(resText);
-                        if(res.success && Array.isArray(res.data)) {
-                            document.getElementById('container-integrations').innerHTML = res.data.map(int => `
-                                <tr class="hover:bg-slate-800/50">
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-300 font-mono text-xs truncate max-w-[200px]" title="${int.spreadsheet_id}">${int.spreadsheet_id}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-white"><span class="bg-slate-700 px-2 py-1 rounded text-xs border border-slate-600">${int.keyword}</span></td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-                                        <button onclick="adminSyncIntegration(${int.id})" class="text-green-400 hover:text-green-300 font-medium mr-3"><i class="fa-solid fa-rotate"></i> Sync</button>
-                                        <button onclick="adminRemoveIntegration(${int.id})" class="text-red-400 hover:text-red-300 font-medium"><i class="fa-solid fa-trash"></i> Hapus</button>
-                                    </td>
-                                </tr>
-                            `).join('');
-                        }
-                    } catch(e) {}
-                }).getIntegrations();
-            }
-        }
-
-        // --- NEW FEATURES: IN-APP MEDIA VIEWER & APP DETAIL MODAL ---
-        function openMediaViewer(url, title) {
-            let finalUrl = url;
-            // Deteksi otomatis dan konversi link agar bisa dimuat di iframe (Bypass CORS)
-            if (url.includes('youtube.com/watch?v=')) { finalUrl = url.replace('watch?v=', 'embed/'); } 
-            else if (url.includes('youtu.be/')) { finalUrl = url.replace('youtu.be/', 'youtube.com/embed/'); }
-            else if (url.includes('drive.google.com/file/d/')) { finalUrl = url.replace('/view', '/preview'); }
-
-            document.getElementById('media-viewer-title').innerHTML = `<i class="fa-solid fa-photo-film text-indigo-400 mr-2"></i> ${title}`;
-            document.getElementById('media-viewer-frame').src = finalUrl;
-            document.getElementById('media-viewer-modal').classList.remove('hidden');
-        }
-
-        function closeMediaViewer() {
-            document.getElementById('media-viewer-frame').src = '';
-            document.getElementById('media-viewer-modal').classList.add('hidden');
-        }
-
-        function openAppDetail(id) {
-            const app = window.currentAppsData.find(a => a.id == id);
-            if(!app) return;
-
-            const isAdmin = (window.currentUserData.nama_produk === "Administrator" || window.currentUserData.email === "digitalnetcarecopyright@gmail.com");
-            
-            let htmlContent = `
-                <div class="text-left">
-                    ${app.image ? `<img src="${app.image}" class="w-full h-48 object-cover rounded-lg mb-4" onerror="this.onerror=null; this.src='https://via.placeholder.com/600x400/1e293b/3b82f6?text=Gambar+Tidak+Tersedia';">` : ''}
-                    <p class="text-slate-300 text-sm mb-6 leading-relaxed bg-slate-900/50 p-4 rounded-lg border border-slate-700 max-h-48 overflow-y-auto">${app.desc}</p>
-                    <div class="flex flex-col gap-3">
-                        <a href="${app.link}" target="_blank" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-center font-medium transition-colors shadow-lg"><i class="fa-solid fa-laptop-code mr-2"></i> Buka Demo Aplikasi</a>
-                        
-                        ${app.akses ? 
-                            `<a href="${app.akses}" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-center font-medium transition-colors shadow-lg"><i class="fa-solid fa-file-zipper mr-2"></i> Download Source Code</a>` 
-                            : 
-                            `<button disabled class="w-full bg-slate-700 text-slate-500 py-2 rounded-lg text-center font-medium cursor-not-allowed border border-slate-600"><i class="fa-solid fa-lock mr-2"></i> Source Code Belum Tersedia</button>`
-                        }
-                        
-                        ${isAdmin ? `<hr class="border-slate-700 my-2"><button onclick="Swal.close(); adminEditApp('${app.id}')" class="w-full bg-yellow-600 hover:bg-yellow-500 text-white py-2 rounded-lg text-center font-medium transition-colors"><i class="fa-solid fa-pen-to-square mr-2"></i> Edit Data Aplikasi</button>` : ''}
-                    </div>
-                </div>
-            `;
-
-            Swal.fire({
-                title: `<span class="text-2xl font-bold text-white">${app.title}</span>`,
-                html: htmlContent,
-                showConfirmButton: false, showCloseButton: true,
-                background: '#1e293b', color: '#fff', width: '32em'
-            });
-        }
-
-        // --- ADMIN ACTION LOGIC ---
-        function adminApproveEmail(id) {
-             showLoading('Memproses...');
-             google.script.run.withSuccessHandler((resText) => {
-                 hideLoading(); const res = JSON.parse(resText);
-                 Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-             }).approveEmailRequest(id);
-        }
-        function adminRejectEmail(id) {
-             showLoading('Memproses...');
-             google.script.run.withSuccessHandler((resText) => {
-                 hideLoading(); const res = JSON.parse(resText);
-                 Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-             }).rejectEmailRequest(id);
-        }
-
-        function adminAddAnnouncement() {
-            Swal.fire({
-                title: 'Buat Pengumuman',
-                html: '<input id="swal-ann1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Judul Pengumuman...">' +
-                      '<textarea id="swal-ann2" class="swal2-textarea bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Isi detail pengumuman di sini..." rows="4"></textarea>',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Posting', background: '#1e293b', color: '#fff',
-                preConfirm: () => { return { title: document.getElementById('swal-ann1').value, content: document.getElementById('swal-ann2').value } }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Memposting...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const response = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: response.message }); fetchData('admin');
-                    }).addAnnouncement(res.value);
-                }
-            });
-        }
-        function adminRemoveAnnouncement(id) {
-            Swal.fire({
-                title: 'Hapus Pengumuman?', text: "Tindakan ini tidak dapat dibatalkan.",
-                icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Ya, Hapus', background: '#1e293b', color: '#fff'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoading('Menghapus...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const res = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-                    }).removeAnnouncement(id);
-                }
-            });
-        }
-
-        function adminAddMember() {
-            Swal.fire({
-                title: 'Tambah Member Baru',
-                html: '<input id="swal-input1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Nama Lengkap">' +
-                      '<input id="swal-input2" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Nomor Telepon / WA">' +
-                      '<input id="swal-input3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Alamat Email">' +
-                      '<input id="swal-input4" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Nama Produk (cth: Web App GAS Builder)">',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Simpan', background: '#1e293b', color: '#fff',
-                preConfirm: () => { 
-                    return { 
-                        name: document.getElementById('swal-input1').value, 
-                        phone: document.getElementById('swal-input2').value, 
-                        email: document.getElementById('swal-input3').value,
-                        nama_produk: document.getElementById('swal-input4').value
-                    } 
-                }
-            }).then((result) => {
-                if (result.isConfirmed && result.value.email) {
-                    showLoading('Menyimpan Data...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const res = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-                    }).addMember(result.value);
-                }
-            });
-        }
-
-        function adminEditMember(id, name, phone, email, nama_produk) {
-            Swal.fire({
-                title: 'Edit Data Member',
-                html: `<input id="swal-input1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${name}" placeholder="Nama Lengkap">` +
-                      `<input id="swal-input2" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${phone}" placeholder="Nomor Telepon / WA">` +
-                      `<input id="swal-input3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${email}" placeholder="Alamat Email">` +
-                      `<input id="swal-input4" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${nama_produk}" placeholder="Nama Produk / Akses">` +
-                      `<hr class="border-slate-700 my-3 w-4/5 mx-auto">` +
-                      `<input id="swal-input-pass" type="password" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Reset Sandi (Kosongkan jika tidak diganti)">`,
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Update', background: '#1e293b', color: '#fff',
-                preConfirm: () => { 
-                    return { 
-                        id: id, 
-                        name: document.getElementById('swal-input1').value, 
-                        phone: document.getElementById('swal-input2').value, 
-                        email: document.getElementById('swal-input3').value,
-                        nama_produk: document.getElementById('swal-input4').value,
-                        new_password: document.getElementById('swal-input-pass').value
-                    } 
-                }
-            }).then((result) => {
-                if (result.isConfirmed && result.value.email) {
-                    showLoading('Memperbarui Data...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const res = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-                    }).editMember(result.value);
-                }
-            });
-        }
-        
-        function adminRemoveMember(id) {
-            Swal.fire({
-                title: 'Cabut Akses?', text: "Member ini tidak akan bisa masuk lagi.",
-                icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Ya, Cabut', background: '#1e293b', color: '#fff'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoading('Memproses...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const res = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-                    }).removeMember(id);
-                }
-            });
-        }
-
-        function adminAddIntegration() {
-            Swal.fire({
-                title: 'Integrasi Auto-Register',
-                html: '<input id="swal-int1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="ID Spreadsheet (ex: 1BxiMVs...)">' +
-                      '<input id="swal-int2" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Filter Keyword (ex: LUNAS)">',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Simpan', background: '#1e293b', color: '#fff',
-                preConfirm: () => { return { spreadsheetId: document.getElementById('swal-int1').value, keyword: document.getElementById('swal-int2').value } }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.spreadsheetId) {
-                    showLoading('Menyimpan Integrasi...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const response = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: response.message }); fetchData('admin');
-                    }).addIntegration(res.value);
-                }
-            });
-        }
-
-        function adminRemoveIntegration(id) {
-            Swal.fire({
-                title: 'Hapus Integrasi?', text: "Sinkronisasi otomatis dari sheet ini akan dihentikan.",
-                icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Ya, Hapus', background: '#1e293b', color: '#fff'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoading('Menghapus...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const res = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: res.message }); fetchData('admin');
-                    }).removeIntegration(id);
-                }
-            });
-        }
-
-        function adminSyncIntegration(id) {
-            showLoading('Menyinkronkan Data...');
-            google.script.run.withSuccessHandler((resText) => {
-                hideLoading(); const response = JSON.parse(resText);
-                Toast.fire({ icon: 'success', title: response.message }); fetchData('admin');
-            }).syncIntegration(id);
-        }
-
-        function adminAddTool() {
-            Swal.fire({
-                title: 'Tautkan Tool Baru',
-                html: '<input id="swal-input1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Nama Tool">' +
-                      '<input id="swal-input2" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Link URL">',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Simpan', background: '#1e293b', color: '#fff',
-                preConfirm: () => { return { title: document.getElementById('swal-input1').value, link: document.getElementById('swal-input2').value } }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Menyimpan...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const response = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: response.message }); fetchData('tools');
-                    }).addTool(res.value);
-                }
-            });
-        }
-
-        function adminEditTool(id, title, link) {
-            Swal.fire({
-                title: 'Edit Tool',
-                html: `<input id="swal-edit-tool1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" value="${title}" placeholder="Nama Tool">` +
-                      `<input id="swal-edit-tool2" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" value="${link}" placeholder="Link URL">`,
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Update', background: '#1e293b', color: '#fff',
-                preConfirm: () => { return { id: id, title: document.getElementById('swal-edit-tool1').value, link: document.getElementById('swal-edit-tool2').value } }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Memperbarui...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const response = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: response.message }); fetchData('tools');
-                    }).editTool(res.value);
-                }
-            });
-        }
-
-        function adminAddMedia() {
-            Swal.fire({
-                title: 'Upload Media',
-                html: '<input id="swal-input1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Judul Media">' +
-                      '<select id="swal-input2" class="swal2-select bg-slate-800 text-white border-slate-600 w-4/5 text-sm"><option value="Video">Video</option><option value="PDF">Modul PDF</option><option value="Slide">Slide Presentasi</option><option value="Template Prompt">Template Prompt</option><option value="Template Coding">Template Coding</option></select>' +
-                      '<input id="swal-input3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" placeholder="Link Tautan">',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Simpan', background: '#1e293b', color: '#fff',
-                preConfirm: () => { return { title: document.getElementById('swal-input1').value, type: document.getElementById('swal-input2').value, link: document.getElementById('swal-input3').value } }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Menyimpan...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const response = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: response.message }); fetchData('media');
-                    }).addMedia(res.value);
-                }
-            });
-        }
-
-        function adminEditMedia(id, title, type, link) {
-            Swal.fire({
-                title: 'Edit Media',
-                html: `<input id="swal-edit-media1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" value="${title}" placeholder="Judul Media">` +
-                      `<select id="swal-edit-media2" class="swal2-select bg-slate-800 text-white border-slate-600 w-4/5 text-sm">` +
-                      `<option value="Video" ${type === 'Video' ? 'selected' : ''}>Video</option>` +
-                      `<option value="PDF" ${type === 'PDF' ? 'selected' : ''}>Modul PDF</option>` +
-                      `<option value="Slide" ${type === 'Slide' ? 'selected' : ''}>Slide Presentasi</option>` +
-                      `<option value="Template Prompt" ${type === 'Template Prompt' ? 'selected' : ''}>Template Prompt</option>` +
-                      `<option value="Template Coding" ${type === 'Template Coding' ? 'selected' : ''}>Template Coding</option>` +
-                      `</select>` +
-                      `<input id="swal-edit-media3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm" value="${link}" placeholder="Link Tautan">`,
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Update', background: '#1e293b', color: '#fff',
-                preConfirm: () => { return { id: id, title: document.getElementById('swal-edit-media1').value, type: document.getElementById('swal-edit-media2').value, link: document.getElementById('swal-edit-media3').value } }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Memperbarui...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); const response = JSON.parse(resText);
-                        Toast.fire({ icon: 'success', title: response.message }); fetchData('media');
-                    }).editMedia(res.value);
-                }
-            });
-        }
-
-        function adminAddApp() {
-            Swal.fire({
-                title: 'Upload Template App',
-                html: '<input id="swal-input1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Nama Aplikasi">' +
-                      '<textarea id="swal-input2" class="swal2-textarea bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Deskripsi Singkat" rows="3"></textarea>' +
-                      '<div class="text-left w-4/5 mx-auto text-xs text-slate-400 mb-1"><i class="fa-solid fa-image mr-1"></i> Upload Thumbnail (Gambar):</div>' +
-                      '<input id="swal-inputfile" type="file" accept="image/*" class="swal2-file bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2 p-2 rounded-lg border border-dashed border-slate-600 cursor-pointer">' +
-                      '<input id="swal-input3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Link / Demo Aplikasi">' +
-                      '<input id="swal-input-akses" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Link Source Code (Kolom Akses / ZIP)">',
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Simpan', background: '#1e293b', color: '#fff',
-                preConfirm: () => { 
-                    const fileInput = document.getElementById('swal-inputfile');
-                    return { 
-                        title: document.getElementById('swal-input1').value, desc: document.getElementById('swal-input2').value, 
-                        file: fileInput.files.length > 0 ? fileInput.files[0] : null, // Tangkap file aslinya
-                        link: document.getElementById('swal-input3').value, akses: document.getElementById('swal-input-akses').value
-                    } 
-                }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Mengunggah File & Menyimpan...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); Toast.fire({ icon: 'success', title: JSON.parse(resText).message }); fetchData('galeri');
-                    }).addApp(res.value);
-                }
-            });
-        }
-
-        function adminEditApp(id) {
-            const app = window.currentAppsData.find(a => a.id == id);
-            Swal.fire({
-                title: 'Edit Template App',
-                html: `<input id="swal-edit1" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${app.title}" placeholder="Nama Aplikasi">` +
-                      `<textarea id="swal-edit2" class="swal2-textarea bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" placeholder="Deskripsi" rows="3">${app.desc}</textarea>` +
-                      `<div class="text-left w-4/5 mx-auto text-xs text-slate-400 mb-1"><i class="fa-solid fa-image mr-1"></i> Ganti Thumbnail (Biarkan kosong jika tetap):</div>` +
-                      `<input id="swal-editfile" type="file" accept="image/*" class="swal2-file bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2 p-2 rounded-lg border border-dashed border-slate-600 cursor-pointer">` +
-                      `<input id="swal-edit3" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${app.link || ''}" placeholder="Link / Demo Aplikasi">` +
-                      `<input id="swal-editakses" class="swal2-input bg-slate-800 text-white border-slate-600 w-4/5 text-sm mb-2" value="${app.akses || ''}" placeholder="Link Source Code (Kolom Akses / ZIP)">`,
-                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Update', background: '#1e293b', color: '#fff',
-                preConfirm: () => { 
-                    const fileInput = document.getElementById('swal-editfile');
-                    return { 
-                        id: app.id, title: document.getElementById('swal-edit1').value, desc: document.getElementById('swal-edit2').value, 
-                        file: fileInput.files.length > 0 ? fileInput.files[0] : null, // Tangkap file baru (jika ada)
-                        link: document.getElementById('swal-edit3').value, akses: document.getElementById('swal-editakses').value
-                    } 
-                }
-            }).then((res) => {
-                if (res.isConfirmed && res.value.title) {
-                    showLoading('Memperbarui Data...');
-                    google.script.run.withSuccessHandler((resText) => {
-                        hideLoading(); Toast.fire({ icon: 'success', title: JSON.parse(resText).message }); fetchData('galeri');
-                    }).editApp(res.value);
-                }
-            });
-        }
-
-        // --- ACTIONS ---
-        function confirmLogout() {
-            Swal.fire({
-                title: 'Akhiri Sesi?', text: "Anda akan keluar dari Portal GAS DNC.",
-                icon: 'warning', showCancelButton: true, confirmButtonColor: '#3b82f6', cancelButtonColor: '#475569',
-                confirmButtonText: 'Ya, Keluar', cancelButtonText: 'Batal', background: '#1e293b', color: '#fff', reverseButtons: true
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoading('MENGAKHIRI SESI...');
-                    setTimeout(() => {
-                        forceLogout();
-                        hideLoading();
-                        Toast.fire({ icon: 'success', title: "Berhasil keluar sistem." });
-                    }, 1000);
-                }
-            });
-        }
-    </script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
