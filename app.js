@@ -1944,8 +1944,7 @@ function bukaModalCekEmailMassal() {
             : (tabAktif === "cocok" ? hasilAudit.cocok.map(c => c.email) : hasilAudit.belum);
           if (!listEmail.length) return tampilkanToast("Tidak ada email pada tab ini untuk disalin.", "warning");
           try {
-            await salinKeClipboard(listEmail.join("
-"));
+            await salinKeClipboard(listEmail.join("\n"));
             tampilkanToast(`Berhasil menyalin ${listEmail.length} email!`, "success");
           } catch (err) {
             tampilkanToast(terjemahkanError(err), "error");
