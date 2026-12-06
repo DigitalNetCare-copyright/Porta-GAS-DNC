@@ -7,6 +7,7 @@ const SUPABASE_URL = "https://czuasvtbkagfwlsizpdp.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN6dWFzdnRia2FnZndsc2l6cGRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1NjEzOTcsImV4cCI6MjA5NTEzNzM5N30.Fwo29KrrNnKr4HKQBdo6Zs6FedGgp_SWb15EWNzgtQA";
 const BUCKET_THUMBNAIL = "app-images";
 const KATEGORI_MEDIA = ["Video", "PDF", "Slide", "Template Prompt", "Template Coding"];
+const GAS_RESET_MAIL_URL = "https://script.google.com/macros/s/AKfycbyLkounQrNe-HLU-dSIiLC1Ngp0fqwfRsfi3PkhuwgJ-NACouy0ITumJERTaKlaTobd3g/exec";
 // ===== AKHIR BLOK: DNC_CONFIG =====
 
 // ===== BLOK: DNC_PWA =====
@@ -512,7 +513,7 @@ function bukaModalLupaSandi() {
     judul: "Lupa Kata Sandi?",
     isiHtml: `
       <form id="dnc-form-reset-pass" class="dnc-form">
-        <p class="dnc-muted">Masukkan email terdaftar Anda. Untuk akun Administrator, tautan reset resmi akan dikirim oleh Supabase Auth; untuk Member, silakan koordinasikan reset sandi dengan Admin.</p>
+        <p class="dnc-muted">Masukkan email terdaftar Anda untuk memulihkan akses masuk ke Portal GAS DNC.</p>
         <div class="dnc-field">
           <label for="dnc-reset-email" class="dnc-label">Email Terdaftar</label>
           <input type="email" id="dnc-reset-email" class="dnc-input" placeholder="contoh@email.com" required>
@@ -527,17 +528,56 @@ function bukaModalLupaSandi() {
         const emailReset = document.getElementById("dnc-reset-email").value.trim().toLowerCase();
         const btn = document.getElementById("dnc-btn-kirim-reset");
         if (!emailReset) return;
-        await denganLoading(btn, "Memvalidasi...", async () => {
+
+        await denganLoading(btn, "Memvalidasi Email...", async () => {
           if (IS_PREVIEW) {
             tutupModal();
-            tampilkanToast("Simulasi Preview: Permintaan reset untuk " + emailReset + " diproses.", "success");
+            tampilkanToast("Simulasi Preview: Sandi sementara dikirim ke " + emailReset, "success");
             return;
           }
+
           const sb = await ambilSupabase();
-          const { error } = await sb.auth.resetPasswordForEmail(emailReset, { redirectTo: location.href });
-          if (error) throw error;
+          const { data: userRow, error: errCari } = await sb
+            .from("pengguna")
+            .select("id, nama_lengkap, email, role, status_aktif")
+            .ilike("email", emailReset)
+            .maybeSingle();
+
+          if (errCari) throw errCari;
+
+          // Jalur 1: Akun Member -> buat sandi acak, simpan SHA-256 ke Supabase, kirim email via GAS
+          if (userRow && userRow.role === "member") {
+            if (!userRow.status_aktif) {
+              throw new Error("Akses akun ini sedang dinonaktifkan. Hubungi Administrator.");
+            }
+            const sandiSementara = Math.random().toString(36).slice(-8);
+            const hashSementara = await hashTeks(sandiSementara);
+
+            const { error: errUpd } = await sb
+              .from("pengguna")
+              .update({ sandi_hash: hashSementara })
+              .eq("id", userRow.id);
+            if (errUpd) throw errUpd;
+
+            const formData = new URLSearchParams();
+            formData.append("email", userRow.email);
+            formData.append("password", sandiSementara);
+            formData.append("name", userRow.nama_lengkap);
+
+            await fetch(GAS_RESET_MAIL_URL, { method: "POST", body: formData, mode: "no-cors" });
+            tutupModal();
+            tampilkanToast("Kata sandi sementara telah dikirim ke email Anda!", "success");
+            return;
+          }
+
+          // Jalur 2: Akun Administrator -> kirim tautan pemulihan resmi Supabase Auth
+          const { error: errAuth } = await sb.auth.resetPasswordForEmail(emailReset, {
+            redirectTo: location.origin + location.pathname
+          });
+          if (errAuth) throw errAuth;
+
           tutupModal();
-          tampilkanToast("Jika email terdaftar di Supabase Auth, tautan pemulihan telah dikirim.", "success");
+          tampilkanToast("Tautan pemulihan kata sandi Admin telah dikirim ke email Anda.", "success");
         });
       });
     }
@@ -626,7 +666,9 @@ async function cekSesiAdminAwal() {
       });
     }
     sb.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT" && isAdminAktif()) {
+      if (event === "PASSWORD_RECOVERY") {
+        setTimeout(() => bukaModalGantiSandi(), 400);
+      } else if (event === "SIGNED_OUT" && isAdminAktif()) {
         stateMemori.userAktif = null;
         document.getElementById("dnc-app-shell").classList.add("dnc-disembunyikan");
         document.getElementById("dnc-login-view").classList.remove("dnc-disembunyikan");
