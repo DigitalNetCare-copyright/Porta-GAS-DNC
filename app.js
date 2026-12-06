@@ -708,8 +708,13 @@ async function cekSesiAdminAwal() {
 // ===== AKHIR BLOK: DNC_AUTH =====
 
 // ===== BLOK: DNC_MODAL_DINAMIS =====
-function bukaModal({ judul, isiHtml, aksiHtml = "", onMount = null }) {
+function bukaModal({ judul, isiHtml, aksiHtml = "", onMount = null, ukuran = "" }) {
   const modal = document.getElementById("dnc-modal");
+  const dialog = modal.querySelector(".dnc-modal-dialog");
+  if (dialog) {
+    dialog.classList.toggle("is-lg", ukuran === "lg");
+    dialog.classList.toggle("is-sm", ukuran === "sm");
+  }
   document.getElementById("dnc-modal-judul").textContent = judul;
   document.getElementById("dnc-modal-isi").innerHTML = isiHtml;
   const footer = document.getElementById("dnc-modal-aksi");
@@ -725,6 +730,8 @@ function bukaModal({ judul, isiHtml, aksiHtml = "", onMount = null }) {
 
 function tutupModal() {
   const modal = document.getElementById("dnc-modal");
+  const dialog = modal.querySelector(".dnc-modal-dialog");
+  if (dialog) dialog.classList.remove("is-lg", "is-sm");
   modal.classList.add("dnc-disembunyikan");
   document.getElementById("dnc-modal-isi").innerHTML = "";
   document.getElementById("dnc-modal-aksi").innerHTML = "";
@@ -1704,6 +1711,267 @@ function bukaModalCopyEmail() {
   });
 }
 
+// FITUR SEARCH & FIND EMAIL MASSAL (AUDIT PENYUSUP VS DATABASE PENJUALAN)
+function ekstrakEmailMassal(teksMentah) {
+  const cocok = String(teksMentah || "").match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+  const unik = new Set();
+  const daftar = [];
+  cocok.forEach(item => {
+    const bersih = item.trim().toLowerCase();
+    if (bersih && !unik.has(bersih)) {
+      unik.add(bersih);
+      daftar.push(bersih);
+    }
+  });
+  return {
+    daftar,
+    totalMentah: cocok.length,
+    jumlahDuplikat: Math.max(0, cocok.length - daftar.length)
+  };
+}
+
+function bukaModalCekEmailMassal() {
+  const produkUnik = [...new Set(
+    stateMemori.pengguna.map(u => (u.nama_produk || "").trim()).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b));
+
+  let tabAktif = "penyusup";
+  let hasilAudit = null;
+
+  bukaModal({
+    judul: "Search & Find Email Massal (Audit Member)",
+    ukuran: "lg",
+    isiHtml: `
+      <form id="dnc-form-audit-email" class="dnc-form" style="gap:14px;">
+        <div class="dnc-field">
+          <label for="dnc-audit-input" class="dnc-label">Tempel Daftar Email Database Penjualan</label>
+          <textarea id="dnc-audit-input" class="dnc-textarea dnc-mono" rows="5" placeholder="Paste daftar email dari Excel, Google Sheets, atau teks (pisah baris baru, koma, atau spasi)..."></textarea>
+          <span class="dnc-muted" style="font-size:0.75rem;">Sistem otomatis menyaring alamat email valid dan mengabaikan duplikat maupun huruf besar/kecil.</span>
+        </div>
+        <div class="dnc-audit-filters">
+          <div class="dnc-field">
+            <label for="dnc-audit-produk" class="dnc-label">Bandingkan dengan Produk Member</label>
+            <select id="dnc-audit-produk" class="dnc-select">
+              <option value="Semua">Semua Produk di Portal</option>
+              ${produkUnik.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
+            </select>
+          </div>
+          <label class="dnc-audit-check">
+            <input type="checkbox" id="dnc-audit-abaikan-admin" checked>
+            <span>Abaikan akun Admin</span>
+          </label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="submit" id="dnc-btn-audit-cek" class="dnc-btn dnc-btn-primary" style="flex:1;">
+            <svg class="dnc-svg"><use href="#icon-search"></use></svg> Cek &amp; Deteksi Sekarang
+          </button>
+          <button type="button" id="dnc-btn-audit-reset" class="dnc-btn dnc-btn-secondary">Bersihkan</button>
+        </div>
+      </form>
+      <div id="dnc-audit-hasil" class="dnc-disembunyikan"></div>`,
+    aksiHtml: `<button type="button" class="dnc-btn dnc-btn-secondary" data-tutup-modal>Tutup</button>`,
+    onMount: () => {
+      const form = document.getElementById("dnc-form-audit-email");
+      const inpTeks = document.getElementById("dnc-audit-input");
+      const selProd = document.getElementById("dnc-audit-produk");
+      const chkAdmin = document.getElementById("dnc-audit-abaikan-admin");
+      const boxHasil = document.getElementById("dnc-audit-hasil");
+
+      const hitungAudit = () => {
+        const ekstrak = ekstrakEmailMassal(inpTeks.value);
+        if (!ekstrak.daftar.length) return null;
+
+        const produkFilter = selProd.value;
+        const abaikanAdmin = chkAdmin.checked;
+        const setPaste = new Set(ekstrak.daftar);
+
+        const memberTarget = stateMemori.pengguna.filter(u => {
+          if (abaikanAdmin && u.role === "administrator") return false;
+          if (produkFilter !== "Semua" && (u.nama_produk || "") !== produkFilter) return false;
+          return true;
+        });
+
+        const petaMember = new Map();
+        memberTarget.forEach(m => {
+          const em = String(m.email || "").trim().toLowerCase();
+          if (em) petaMember.set(em, m);
+        });
+
+        const penyusup = memberTarget.filter(m => {
+          const em = String(m.email || "").trim().toLowerCase();
+          return em && !setPaste.has(em);
+        });
+
+        const cocok = [];
+        const belum = [];
+        ekstrak.daftar.forEach(em => {
+          if (petaMember.has(em)) cocok.push({ email: em, member: petaMember.get(em) });
+          else belum.push(em);
+        });
+
+        return { ekstrak, penyusup, cocok, belum, totalMemberDicek: memberTarget.length };
+      };
+
+      const renderHasilAudit = () => {
+        if (!hasilAudit) {
+          boxHasil.classList.add("dnc-disembunyikan");
+          boxHasil.innerHTML = "";
+          return;
+        }
+        const { ekstrak, penyusup, cocok, belum, totalMemberDicek } = hasilAudit;
+        const infoTab = {
+          penyusup: `Member ada di Portal (${totalMemberDicek} dicek), namun TIDAK ditemukan di database penjualan yang Anda paste.`,
+          cocok: `Email dari paste penjualan yang sudah terdaftar resmi pada daftar Member Portal.`,
+          belum: `Email ada di database penjualan yang Anda paste, namun BELUM terdaftar di daftar Member Portal.`
+        };
+
+        let listHtml = "";
+        if (tabAktif === "penyusup") {
+          listHtml = penyusup.length ? penyusup.map(m => `
+            <div class="dnc-audit-row is-danger">
+              <div class="dnc-audit-meta">
+                <div class="dnc-audit-email dnc-mono">${esc(m.email)}</div>
+                <div class="dnc-audit-sub">
+                  <span>${esc(m.nama_lengkap || "-")}</span>
+                  <span>&bull;</span>
+                  <span class="dnc-produk-text">${esc(m.nama_produk || "-")}</span>
+                  <span class="dnc-status-pill ${m.status_aktif ? "aktif" : "nonaktif"}">${m.status_aktif ? "Aktif" : "Dicabut"}</span>
+                </div>
+              </div>
+              <div class="dnc-action-group">
+                <button type="button" class="dnc-btn-edit-pill" data-audit-toggle="${esc(m.id)}">${m.status_aktif ? "Cabut" : "Aktifkan"}</button>
+                ${m.role !== "administrator" ? `<button type="button" class="dnc-btn-del-pill" data-audit-hapus="${esc(m.id)}" title="Hapus Member" aria-label="Hapus Member"><svg class="dnc-svg"><use href="#icon-trash"></use></svg></button>` : ""}
+              </div>
+            </div>`).join("") : `<div class="dnc-empty-state" style="padding:16px;">Aman! Tidak ditemukan member penyusup pada cakupan ini.</div>`;
+        } else if (tabAktif === "cocok") {
+          listHtml = cocok.length ? cocok.map(({ email, member }) => `
+            <div class="dnc-audit-row is-ok">
+              <div class="dnc-audit-meta">
+                <div class="dnc-audit-email dnc-mono">${esc(email)}</div>
+                <div class="dnc-audit-sub">
+                  <span>${esc(member.nama_lengkap || "-")}</span>
+                  <span>&bull;</span>
+                  <span class="dnc-produk-text">${esc(member.nama_produk || "-")}</span>
+                  <span class="dnc-status-pill ${member.status_aktif ? "aktif" : "nonaktif"}">${member.status_aktif ? "Aktif" : "Dicabut"}</span>
+                </div>
+              </div>
+            </div>`).join("") : `<div class="dnc-empty-state" style="padding:16px;">Tidak ada email paste yang cocok dengan daftar member.</div>`;
+        } else {
+          listHtml = belum.length ? belum.map(em => `
+            <div class="dnc-audit-row is-warn">
+              <div class="dnc-audit-meta">
+                <div class="dnc-audit-email dnc-mono">${esc(em)}</div>
+                <div class="dnc-audit-sub"><span>Belum terdaftar di daftar Member Portal</span></div>
+              </div>
+            </div>`).join("") : `<div class="dnc-empty-state" style="padding:16px;">Seluruh email yang Anda paste sudah terdaftar di Portal.</div>`;
+        }
+
+        boxHasil.classList.remove("dnc-disembunyikan");
+        boxHasil.innerHTML = `
+          <hr class="dnc-profile-divider">
+          <div class="dnc-muted" style="font-size:0.78rem;">
+            Terdeteksi <strong style="color:#fff;">${ekstrak.daftar.length}</strong> email unik dari paste${ekstrak.jumlahDuplikat ? ` (${ekstrak.jumlahDuplikat} duplikat diabaikan)` : ""} &bull; dibandingkan dengan <strong style="color:#fff;">${totalMemberDicek}</strong> akun Portal.
+          </div>
+          <div class="dnc-audit-summary">
+            <div class="dnc-audit-stat is-danger">
+              <div class="dnc-audit-stat-val">${penyusup.length}</div>
+              <div class="dnc-audit-stat-lbl">Potensi Penyusup</div>
+            </div>
+            <div class="dnc-audit-stat is-ok">
+              <div class="dnc-audit-stat-val">${cocok.length}</div>
+              <div class="dnc-audit-stat-lbl">Terdaftar / Cocok</div>
+            </div>
+            <div class="dnc-audit-stat is-warn">
+              <div class="dnc-audit-stat-val">${belum.length}</div>
+              <div class="dnc-audit-stat-lbl">Belum Terdaftar</div>
+            </div>
+          </div>
+          <div class="dnc-audit-tabs">
+            <button type="button" class="dnc-audit-tab is-danger ${tabAktif === "penyusup" ? "active" : ""}" data-audit-tab="penyusup">Potensi Penyusup (${penyusup.length})</button>
+            <button type="button" class="dnc-audit-tab is-ok ${tabAktif === "cocok" ? "active" : ""}" data-audit-tab="cocok">Terdaftar (${cocok.length})</button>
+            <button type="button" class="dnc-audit-tab is-warn ${tabAktif === "belum" ? "active" : ""}" data-audit-tab="belum">Belum Terdaftar (${belum.length})</button>
+          </div>
+          <div class="dnc-audit-bar">
+            <span class="dnc-muted" style="font-size:0.75rem;flex:1;">${esc(infoTab[tabAktif])}</span>
+            <button type="button" id="dnc-btn-audit-copy" class="dnc-btn dnc-btn-indigo dnc-btn-sm">
+              <svg class="dnc-svg"><use href="#icon-copy"></use></svg> Copy Email Tab Ini
+            </button>
+          </div>
+          <div id="dnc-audit-list" class="dnc-audit-list">${listHtml}</div>`;
+      };
+
+      const jalankanCek = (autoPilihTab = false) => {
+        hasilAudit = hitungAudit();
+        if (!hasilAudit) {
+          tampilkanToast("Tidak ditemukan alamat email valid pada teks yang Anda paste.", "warning");
+          renderHasilAudit();
+          return;
+        }
+        if (autoPilihTab) {
+          if (hasilAudit.penyusup.length > 0) tabAktif = "penyusup";
+          else if (hasilAudit.belum.length > 0) tabAktif = "belum";
+          else tabAktif = "cocok";
+        }
+        renderHasilAudit();
+      };
+
+      form.addEventListener("submit", ev => {
+        ev.preventDefault();
+        jalankanCek(true);
+      });
+
+      selProd.addEventListener("change", () => { if (hasilAudit) jalankanCek(false); });
+      chkAdmin.addEventListener("change", () => { if (hasilAudit) jalankanCek(false); });
+
+      document.getElementById("dnc-btn-audit-reset").addEventListener("click", () => {
+        inpTeks.value = "";
+        hasilAudit = null;
+        renderHasilAudit();
+        inpTeks.focus();
+      });
+
+      boxHasil.addEventListener("click", async e => {
+        const btnTab = e.target.closest("[data-audit-tab]");
+        if (btnTab) {
+          tabAktif = btnTab.dataset.auditTab;
+          renderHasilAudit();
+          return;
+        }
+
+        if (e.target.closest("#dnc-btn-audit-copy") && hasilAudit) {
+          const listEmail = tabAktif === "penyusup"
+            ? hasilAudit.penyusup.map(m => String(m.email || "").trim().toLowerCase())
+            : (tabAktif === "cocok" ? hasilAudit.cocok.map(c => c.email) : hasilAudit.belum);
+          if (!listEmail.length) return tampilkanToast("Tidak ada email pada tab ini untuk disalin.", "warning");
+          try {
+            await salinKeClipboard(listEmail.join("
+"));
+            tampilkanToast(`Berhasil menyalin ${listEmail.length} email!`, "success");
+          } catch (err) {
+            tampilkanToast(terjemahkanError(err), "error");
+          }
+          return;
+        }
+
+        const btnToggle = e.target.closest("[data-audit-toggle]");
+        if (btnToggle) {
+          await toggleStatusMember(btnToggle.dataset.auditToggle);
+          hasilAudit = hitungAudit();
+          renderHasilAudit();
+          return;
+        }
+
+        const btnHapus = e.target.closest("[data-audit-hapus]");
+        if (btnHapus) {
+          await hapusMember(btnHapus.dataset.auditHapus);
+          hasilAudit = hitungAudit();
+          renderHasilAudit();
+        }
+      });
+    }
+  });
+}
+
 async function prosesPengajuanEmail(id, setujui) {
   const req = stateMemori.emailRequests.find(r => r.id === id);
   if (!req) return;
@@ -2204,6 +2472,7 @@ function pasangEventListener() {
   document.getElementById("dnc-btn-add-ann").addEventListener("click", () => bukaModalPengumuman());
   document.getElementById("dnc-btn-add-member").addEventListener("click", () => bukaModalMember());
   document.getElementById("dnc-btn-copy-emails").addEventListener("click", bukaModalCopyEmail);
+  document.getElementById("dnc-btn-cek-email-massal").addEventListener("click", bukaModalCekEmailMassal);
 
   document.getElementById("dnc-tbody-email-req").addEventListener("click", e => {
     const ok = e.target.closest("[data-terima-email]");

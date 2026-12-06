@@ -1355,6 +1355,157 @@ svg.dnc-svg {
   animation: dncFadeIn 0.2s ease-out;
 }
 .dnc-modal-dialog.is-sm { max-width: 400px; }
+.dnc-modal-dialog.is-lg { max-width: 720px; }
+
+/* ===== MODAL SEARCH & FIND EMAIL MASSAL (AUDIT PENYUSUP) ===== */
+.dnc-audit-filters {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.dnc-audit-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--dnc-border);
+  cursor: pointer;
+  user-select: none;
+}
+
+.dnc-audit-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--dnc-blue);
+  cursor: pointer;
+}
+
+.dnc-audit-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dnc-audit-stat {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--dnc-border);
+  text-align: center;
+}
+
+.dnc-audit-stat.is-danger { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
+.dnc-audit-stat.is-ok { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.08); }
+.dnc-audit-stat.is-warn { border-color: rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.08); }
+
+.dnc-audit-stat-val {
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.dnc-audit-stat.is-danger .dnc-audit-stat-val { color: var(--dnc-red-400); }
+.dnc-audit-stat.is-ok .dnc-audit-stat-val { color: var(--dnc-green-400); }
+.dnc-audit-stat.is-warn .dnc-audit-stat-val { color: var(--dnc-yellow-400); }
+
+.dnc-audit-stat-lbl {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--dnc-text-muted);
+  margin-top: 4px;
+}
+
+.dnc-audit-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.dnc-audit-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid var(--dnc-border);
+  color: var(--dnc-text-muted);
+  transition: all 0.2s;
+}
+
+.dnc-audit-tab:hover { color: #ffffff; border-color: #475569; }
+.dnc-audit-tab.active { background: var(--dnc-blue-dark); border-color: var(--dnc-blue); color: #ffffff; }
+.dnc-audit-tab.active.is-danger { background: var(--dnc-red-dark); border-color: var(--dnc-red-400); }
+.dnc-audit-tab.active.is-ok { background: var(--dnc-emerald-dark); border-color: var(--dnc-emerald); }
+.dnc-audit-tab.active.is-warn { background: var(--dnc-yellow-dark); border-color: var(--dnc-yellow); }
+
+.dnc-audit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.dnc-audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.dnc-audit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid var(--dnc-border);
+}
+
+.dnc-audit-row.is-danger { border-left: 3px solid var(--dnc-red-400); }
+.dnc-audit-row.is-ok { border-left: 3px solid var(--dnc-green-400); }
+.dnc-audit-row.is-warn { border-left: 3px solid var(--dnc-yellow-400); }
+
+.dnc-audit-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.dnc-audit-email {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff;
+  word-break: break-all;
+}
+
+.dnc-audit-sub {
+  font-size: 0.74rem;
+  color: var(--dnc-text-muted);
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 
 .dnc-modal-header {
   padding: 18px 22px;
@@ -1596,7 +1747,8 @@ svg.dnc-svg {
   /* Modal penuh 100dvh di HP */
   .dnc-modal-backdrop { padding: 0; align-items: stretch; }
   .dnc-modal-dialog,
-  .dnc-modal-dialog.is-sm {
+  .dnc-modal-dialog.is-sm,
+  .dnc-modal-dialog.is-lg {
     width: 100%;
     height: 100dvh;
     max-width: none;
@@ -1641,7 +1793,12 @@ svg.dnc-svg {
   .dnc-tab-item .dnc-svg { font-size: 1.15rem; }
   .dnc-tab-item.active { color: var(--dnc-blue-400); background: rgba(59, 130, 246, 0.14); }
 
-  .dnc-kat-row { flex-wrap: wrap; }
+  .dnc-kat-row,
+  .dnc-audit-row { flex-wrap: wrap; }
+  .dnc-audit-filters { grid-template-columns: 1fr; }
+  .dnc-audit-summary { gap: 8px; }
+  .dnc-audit-stat { padding: 10px 6px; }
+  .dnc-audit-stat-val { font-size: 1.15rem; }
   .dnc-toast-wrap { left: 12px; right: 12px; top: 12px; max-width: none; }
 }
 /* ===== AKHIR BLOK: DNC_RESPONSIF_HP ===== */

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
   <title>Portal GAS DNC</title>
-  <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
 
@@ -153,6 +153,10 @@
     </symbol>
     <symbol id="icon-folder" viewBox="0 0 24 24">
       <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
     </symbol>
   </svg>
   <!-- ===== AKHIR BLOK: DNC_SVG_ICONS ===== -->
@@ -438,6 +442,10 @@
                 <p class="dnc-page-sub">Kelola data personal dan akses masuk member ke Portal.</p>
               </div>
               <div class="dnc-admin-actions">
+                <button type="button" id="dnc-btn-cek-email-massal" class="dnc-btn dnc-btn-primary">
+                  <svg class="dnc-svg"><use href="#icon-search"></use></svg>
+                  Search &amp; Find
+                </button>
                 <button type="button" id="dnc-btn-copy-emails" class="dnc-btn dnc-btn-indigo">
                   <svg class="dnc-svg"><use href="#icon-copy"></use></svg>
                   Copy Semua Email
@@ -577,6 +585,6 @@
   <div id="dnc-toast-wrap" class="dnc-toast-wrap" aria-live="polite"></div>
   <!-- ===== AKHIR BLOK: DNC_MODAL_TOAST ===== -->
 
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
 </body>
 </html>
