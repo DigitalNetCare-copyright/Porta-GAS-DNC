@@ -1,6 +1,6 @@
 // DigitalNetCare@copyright
 // ===== BLOK: DNC_CONFIG =====
-const IS_PREVIEW = true; // Ubah menjadi false setelah menjalankan schema.sql & membuat akun Admin di Supabase
+const IS_PREVIEW = false; // Ubah menjadi false setelah menjalankan schema.sql & membuat akun Admin di Supabase
 
 // KREDENSIAL SUPABASE DARI PROYEK PORTAL GAS DNC
 const SUPABASE_URL = "https://czuasvtbkagfwlsizpdp.supabase.co";
