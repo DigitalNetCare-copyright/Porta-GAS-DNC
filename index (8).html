@@ -1,0 +1,582 @@
+<!-- DigitalNetCare@copyright -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Portal GAS DNC</title>
+  <link rel="stylesheet" href="./style.css?v=4">
+</head>
+<body>
+
+  <!-- ===== BLOK: DNC_SVG_ICONS ===== -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="dnc-disembunyikan" aria-hidden="true">
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+      <line x1="1" y1="1" x2="23" y2="23"/>
+    </symbol>
+    <symbol id="icon-rocket" viewBox="0 0 24 24">
+      <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+      <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+      <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+      <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+    </symbol>
+    <symbol id="icon-mail" viewBox="0 0 24 24">
+      <rect x="2" y="4" width="20" height="16" rx="2"/>
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+      <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+    </symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4"/>
+      <path d="M20 21a8 8 0 0 0-16 0"/>
+    </symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+      <circle cx="9" cy="7" r="4"/>
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+      <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    </symbol>
+    <symbol id="icon-power" viewBox="0 0 24 24">
+      <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+      <line x1="12" y1="2" x2="12" y2="12"/>
+    </symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </symbol>
+    <symbol id="icon-wrench" viewBox="0 0 24 24">
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+    </symbol>
+    <symbol id="icon-graduation" viewBox="0 0 24 24">
+      <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+      <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+    </symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+      <polyline points="2 17 12 22 22 17"/>
+      <polyline points="2 12 12 17 22 12"/>
+    </symbol>
+    <symbol id="icon-megaphone" viewBox="0 0 24 24">
+      <path d="m3 11 18-5v12L3 14v-3z"/>
+      <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+    </symbol>
+    <symbol id="icon-rss" viewBox="0 0 24 24">
+      <path d="M4 11a9 9 0 0 1 9 9"/>
+      <path d="M4 4a16 16 0 0 1 16 16"/>
+      <circle cx="5" cy="19" r="1"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24">
+      <polyline points="23 4 23 10 17 10"/>
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+    </symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <polyline points="20 6 9 17 4 12"/>
+    </symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24">
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="1.5"/>
+      <circle cx="19" cy="12" r="1.5"/>
+      <circle cx="5" cy="12" r="1.5"/>
+    </symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24">
+      <line x1="5" y1="12" x2="19" y2="12"/>
+      <polyline points="12 5 19 12 12 19"/>
+    </symbol>
+    <symbol id="icon-inbox" viewBox="0 0 24 24">
+      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+      <polygon points="5 3 19 12 5 21 5 3"/>
+    </symbol>
+    <symbol id="icon-video" viewBox="0 0 24 24">
+      <polygon points="23 7 16 12 23 17 23 7"/>
+      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+    </symbol>
+    <symbol id="icon-file-pdf" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="8" y1="13" x2="16" y2="13"/>
+      <line x1="8" y1="17" x2="13" y2="17"/>
+    </symbol>
+    <symbol id="icon-slide" viewBox="0 0 24 24">
+      <rect x="2" y="3" width="20" height="14" rx="2"/>
+      <line x1="8" y1="21" x2="16" y2="21"/>
+      <line x1="12" y1="17" x2="12" y2="21"/>
+    </symbol>
+    <symbol id="icon-prompt" viewBox="0 0 24 24">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </symbol>
+    <symbol id="icon-code" viewBox="0 0 24 24">
+      <polyline points="16 18 22 12 16 6"/>
+      <polyline points="8 6 2 12 8 18"/>
+    </symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    </symbol>
+  </svg>
+  <!-- ===== AKHIR BLOK: DNC_SVG_ICONS ===== -->
+
+  <!-- ===== BLOK: DNC_LOGIN ===== -->
+  <div id="dnc-login-view" class="dnc-login-page">
+    <div class="dnc-orb dnc-orb-blue" aria-hidden="true"></div>
+    <div class="dnc-orb dnc-orb-purple" aria-hidden="true"></div>
+
+    <div class="dnc-login-card">
+      <div class="dnc-login-brand">
+        <div class="dnc-logo-badge-lg">
+          <svg class="dnc-svg"><use href="#icon-rocket"></use></svg>
+        </div>
+        <h1 class="dnc-login-title">Portal GAS <span>DNC</span></h1>
+        <p class="dnc-login-sub">Sistem Manajemen Resource Terpadu</p>
+      </div>
+
+      <form id="dnc-login-form" class="dnc-form" autocomplete="on">
+        <div class="dnc-field">
+          <label for="dnc-login-email" class="dnc-label">Email Pengguna</label>
+          <div class="dnc-input-wrap">
+            <span class="dnc-input-icon"><svg class="dnc-svg"><use href="#icon-mail"></use></svg></span>
+            <input type="email" id="dnc-login-email" class="dnc-input has-icon" placeholder="contoh@email.com" required>
+          </div>
+        </div>
+
+        <div class="dnc-field">
+          <label for="dnc-login-pass" class="dnc-label">Kata Sandi</label>
+          <div class="dnc-input-wrap">
+            <span class="dnc-input-icon"><svg class="dnc-svg"><use href="#icon-lock"></use></svg></span>
+            <input type="password" id="dnc-login-pass" class="dnc-input has-icon has-toggle" placeholder="••••••••" required>
+            <button type="button" id="dnc-toggle-login-pass" class="dnc-pass-toggle" aria-label="Tampilkan atau sembunyikan kata sandi">
+              <svg class="dnc-svg"><use href="#icon-eye"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="dnc-btn-login" class="dnc-btn-login">
+          <span>MASUK SISTEM</span>
+          <svg class="dnc-svg"><use href="#icon-arrow-right"></use></svg>
+        </button>
+
+        <div class="dnc-text-center">
+          <button type="button" id="dnc-btn-lupa-sandi" class="dnc-link-btn">Lupa Kata Sandi?</button>
+        </div>
+      </form>
+
+      <div id="dnc-preview-login-slot"></div>
+    </div>
+
+    <footer class="dnc-footer">
+      <span class="dnc-footer-pill">
+        <svg class="dnc-svg"><use href="#icon-shield"></use></svg>
+        System Crafted by DigitalNetCare@copyright
+      </span>
+    </footer>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_LOGIN ===== -->
+
+  <!-- ===== BLOK: DNC_APP_SHELL ===== -->
+  <div id="dnc-app-shell" class="dnc-shell dnc-disembunyikan">
+    <div id="dnc-preview-banner-slot"></div>
+
+    <header class="dnc-topnav">
+      <div class="dnc-topnav-inner">
+        <div id="dnc-brand-home" class="dnc-brand" role="button" tabindex="0">
+          <div class="dnc-logo-badge">
+            <svg class="dnc-svg"><use href="#icon-rocket"></use></svg>
+          </div>
+          <span class="dnc-brand-text">Portal GAS <span>DNC</span></span>
+        </div>
+
+        <nav class="dnc-nav-desktop" aria-label="Navigasi Utama">
+          <button type="button" class="dnc-nav-link active" data-menu="m1">Dashboard</button>
+          <button type="button" class="dnc-nav-link" data-menu="m2">Tools Gas Builder</button>
+          <button type="button" class="dnc-nav-link" data-menu="m3">Media Pembelajaran</button>
+          <button type="button" class="dnc-nav-link" data-menu="m4">Galeri Apps DNC</button>
+          <button type="button" class="dnc-nav-link is-admin dnc-admin-only dnc-disembunyikan" data-menu="m5">Kelola Akses</button>
+        </nav>
+
+        <div class="dnc-nav-right">
+          <button type="button" id="dnc-btn-bell" class="dnc-icon-btn" title="Papan Informasi" aria-label="Papan Informasi">
+            <svg class="dnc-svg"><use href="#icon-bell"></use></svg>
+          </button>
+
+          <button type="button" id="dnc-nav-profil" class="dnc-profile-pill" title="Lihat Profil">
+            <div class="dnc-avatar-wrap">
+              <svg class="dnc-svg"><use href="#icon-user"></use></svg>
+              <span class="dnc-status-dot"></span>
+            </div>
+            <div class="dnc-user-meta">
+              <span id="dnc-ui-nama" class="dnc-user-name dnc-truncate">-</span>
+              <span id="dnc-ui-role" class="dnc-user-role dnc-truncate">-</span>
+            </div>
+          </button>
+
+          <button type="button" id="dnc-btn-logout-desktop" class="dnc-icon-btn danger" title="Keluar" aria-label="Keluar">
+            <svg class="dnc-svg"><use href="#icon-power"></use></svg>
+          </button>
+        </div>
+
+        <div class="dnc-nav-hp-actions">
+          <button type="button" id="dnc-hp-profil-btn" class="dnc-hp-user-chip">
+            <svg class="dnc-svg"><use href="#icon-user"></use></svg>
+            <span id="dnc-ui-nama-hp" class="dnc-truncate">Profil</span>
+          </button>
+          <button type="button" id="dnc-btn-logout-hp" class="dnc-icon-btn danger" title="Keluar" aria-label="Keluar">
+            <svg class="dnc-svg"><use href="#icon-power"></use></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="dnc-main">
+      <div class="dnc-area-konten">
+
+        <!-- DNC-M1: DASHBOARD -->
+        <section id="dnc-sec-m1" class="dnc-section active">
+          <div class="dnc-hero">
+            <div class="dnc-hero-glow" aria-hidden="true"></div>
+            <h2 class="dnc-hero-title">Selamat Datang, <span id="dnc-hero-nama" class="dnc-hero-name">-</span>!</h2>
+            <p class="dnc-hero-sub">Akses seluruh ekosistem digital Anda. Kelola materi pembelajaran, akses tools, dan tingkatkan skill anda dalam membuat WebApp.</p>
+          </div>
+
+          <div class="dnc-stats-grid">
+            <div class="dnc-stat-card is-blue">
+              <div class="dnc-stat-accent"></div>
+              <div class="dnc-stat-icon"><svg class="dnc-svg"><use href="#icon-graduation"></use></svg></div>
+              <div>
+                <p class="dnc-stat-label">Media Pembelajaran</p>
+                <h4 id="dnc-stat-media" class="dnc-stat-val">0</h4>
+              </div>
+            </div>
+            <div class="dnc-stat-card is-indigo">
+              <div class="dnc-stat-accent"></div>
+              <div class="dnc-stat-icon"><svg class="dnc-svg"><use href="#icon-layers"></use></svg></div>
+              <div>
+                <p class="dnc-stat-label">Galeri Apps DNC</p>
+                <h4 id="dnc-stat-apps" class="dnc-stat-val">0</h4>
+              </div>
+            </div>
+            <div class="dnc-stat-card is-teal">
+              <div class="dnc-stat-accent"></div>
+              <div class="dnc-stat-icon"><svg class="dnc-svg"><use href="#icon-megaphone"></use></svg></div>
+              <div>
+                <p class="dnc-stat-label">Pengumuman</p>
+                <h4 id="dnc-stat-pengumuman" class="dnc-stat-val">0</h4>
+              </div>
+            </div>
+          </div>
+
+          <div class="dnc-card">
+            <div class="dnc-card-header">
+              <h3 class="dnc-card-title">
+                <svg class="dnc-svg" style="color:#60a5fa;"><use href="#icon-rss"></use></svg>
+                Papan Informasi
+              </h3>
+              <button type="button" id="dnc-btn-refresh-m1" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-refresh"></use></svg>
+                Segarkan
+              </button>
+            </div>
+            <div id="dnc-list-pengumuman"></div>
+          </div>
+        </section>
+
+        <!-- DNC-M2: TOOLS GAS BUILDER -->
+        <section id="dnc-sec-m2" class="dnc-section">
+          <div class="dnc-page-head">
+            <div>
+              <h2 class="dnc-page-title">Tools Gas Builder</h2>
+              <p class="dnc-page-sub">Daftar tautan GEMs dan utilitas script.</p>
+            </div>
+            <div class="dnc-admin-actions dnc-admin-only dnc-disembunyikan">
+              <button type="button" id="dnc-btn-kelola-kat-tool" class="dnc-btn dnc-btn-secondary">
+                <svg class="dnc-svg"><use href="#icon-folder"></use></svg>
+                Kelola Kategori
+              </button>
+              <button type="button" id="dnc-btn-add-tool" class="dnc-btn dnc-btn-primary">
+                <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+                Tautkan Tool Baru
+              </button>
+            </div>
+          </div>
+          <div id="dnc-list-tools" class="dnc-tools-groups"></div>
+        </section>
+
+        <!-- DNC-M3: MEDIA PEMBELAJARAN -->
+        <section id="dnc-sec-m3" class="dnc-section">
+          <div class="dnc-page-head">
+            <div>
+              <h2 class="dnc-page-title">Media Pembelajaran</h2>
+              <p class="dnc-page-sub">Akses video, PDF, dan modul pembelajaran.</p>
+            </div>
+            <button type="button" id="dnc-btn-add-media" class="dnc-btn dnc-btn-primary dnc-admin-only dnc-disembunyikan">
+              <svg class="dnc-svg"><use href="#icon-upload"></use></svg>
+              Upload Media
+            </button>
+          </div>
+          <div id="dnc-list-media" class="dnc-media-groups"></div>
+        </section>
+
+        <!-- DNC-M4: GALERI APPS DNC -->
+        <section id="dnc-sec-m4" class="dnc-section">
+          <div class="dnc-page-head">
+            <div>
+              <h2 class="dnc-page-title">Galeri Apps DNC</h2>
+              <p class="dnc-page-sub">Jelajahi template WebApp dan project terstruktur.</p>
+            </div>
+            <button type="button" id="dnc-btn-add-app" class="dnc-btn dnc-btn-primary dnc-admin-only dnc-disembunyikan">
+              <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+              Upload App
+            </button>
+          </div>
+          <div id="dnc-list-apps" class="dnc-grid-2"></div>
+        </section>
+
+        <!-- DNC-M5: KELOLA AKSES (KHUSUS ADMIN) -->
+        <section id="dnc-sec-m5" class="dnc-section dnc-admin-only dnc-disembunyikan">
+
+          <!-- Kotak Masuk Pengajuan Ganti Email -->
+          <div class="dnc-admin-block">
+            <div class="dnc-admin-head">
+              <h2 class="dnc-admin-title is-blue">
+                <svg class="dnc-svg"><use href="#icon-inbox"></use></svg>
+                Kotak Masuk: Pengajuan Ganti Email
+              </h2>
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nama Member</th>
+                    <th>Email Lama</th>
+                    <th class="is-blue">Email Baru</th>
+                    <th class="dnc-text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tbody-email-req"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Kelola Pengumuman Dashboard -->
+          <div class="dnc-admin-block">
+            <div class="dnc-admin-head">
+              <div>
+                <h2 class="dnc-admin-title is-teal">
+                  <svg class="dnc-svg"><use href="#icon-megaphone"></use></svg>
+                  Kelola Pengumuman Dashboard
+                </h2>
+                <p class="dnc-page-sub">Sampaikan informasi terbaru kepada seluruh member.</p>
+              </div>
+              <button type="button" id="dnc-btn-add-ann" class="dnc-btn dnc-btn-teal">
+                <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+                Buat Pengumuman
+              </button>
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Judul Pengumuman</th>
+                    <th class="dnc-text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tbody-admin-ann"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Manajemen Member + Copy Seluruh Email Terdaftar -->
+          <div class="dnc-admin-block">
+            <div class="dnc-admin-head">
+              <div>
+                <h2 class="dnc-admin-title is-yellow">
+                  <svg class="dnc-svg"><use href="#icon-users"></use></svg>
+                  Manajemen Member
+                </h2>
+                <p class="dnc-page-sub">Kelola data personal dan akses masuk member ke Portal.</p>
+              </div>
+              <div class="dnc-admin-actions">
+                <button type="button" id="dnc-btn-copy-emails" class="dnc-btn dnc-btn-indigo">
+                  <svg class="dnc-svg"><use href="#icon-copy"></use></svg>
+                  Copy Semua Email
+                </button>
+                <button type="button" id="dnc-btn-add-member" class="dnc-btn dnc-btn-yellow">
+                  <svg class="dnc-svg"><use href="#icon-plus"></use></svg>
+                  Tambah Member
+                </button>
+              </div>
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-table">
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Nama Lengkap</th>
+                    <th>Nama Produk</th>
+                    <th>No. Telepon</th>
+                    <th>Email Terdaftar</th>
+                    <th>Status</th>
+                    <th class="dnc-text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tbody-members"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <footer class="dnc-footer">
+          <span class="dnc-footer-pill">
+            <svg class="dnc-svg"><use href="#icon-shield"></use></svg>
+            System Crafted by DigitalNetCare@copyright
+          </span>
+        </footer>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation Bar HP -->
+    <nav class="dnc-tabbar-hp" aria-label="Navigasi Mobile">
+      <button type="button" class="dnc-tab-item active" data-menu="m1">
+        <svg class="dnc-svg"><use href="#icon-home"></use></svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="dnc-tab-item" data-menu="m2">
+        <svg class="dnc-svg"><use href="#icon-wrench"></use></svg>
+        <span>Tools</span>
+      </button>
+      <button type="button" class="dnc-tab-item" data-menu="m3">
+        <svg class="dnc-svg"><use href="#icon-graduation"></use></svg>
+        <span>Media</span>
+      </button>
+      <button type="button" class="dnc-tab-item" data-menu="m4">
+        <svg class="dnc-svg"><use href="#icon-layers"></use></svg>
+        <span>Galeri</span>
+      </button>
+      <button type="button" id="dnc-tab-lainnya" class="dnc-tab-item">
+        <svg class="dnc-svg"><use href="#icon-more"></use></svg>
+        <span>Lainnya</span>
+      </button>
+    </nav>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_APP_SHELL ===== -->
+
+  <!-- ===== BLOK: DNC_MODAL_TOAST ===== -->
+  <div id="dnc-overlay" class="dnc-overlay dnc-disembunyikan" role="status" aria-live="polite">
+    <div class="dnc-spinner"></div>
+    <span id="dnc-overlay-text" class="dnc-overlay-text">MEMPROSES...</span>
+  </div>
+
+  <!-- In-App Media Viewer -->
+  <div id="dnc-media-viewer" class="dnc-viewer-modal dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-viewer-title">
+    <div class="dnc-viewer-head">
+      <h3 id="dnc-viewer-title" class="dnc-viewer-title dnc-truncate">Media Viewer</h3>
+      <button type="button" id="dnc-btn-close-viewer" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+        <svg class="dnc-svg"><use href="#icon-x"></use></svg>
+        Tutup Layar
+      </button>
+    </div>
+    <div class="dnc-viewer-body">
+      <iframe id="dnc-viewer-frame" class="dnc-viewer-frame" allowfullscreen allow="autoplay"></iframe>
+    </div>
+  </div>
+
+  <!-- 1 Modal Dinamis Utama (Profil Saya, Copy Email, CRUD, Detail App) -->
+  <div id="dnc-modal" class="dnc-modal-backdrop dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-modal-judul">
+    <div class="dnc-modal-dialog">
+      <div class="dnc-modal-header">
+        <h3 id="dnc-modal-judul" class="dnc-modal-title">Modal</h3>
+        <button type="button" id="dnc-modal-tutup" class="dnc-modal-close" aria-label="Tutup">
+          <svg class="dnc-svg"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+      <div id="dnc-modal-isi" class="dnc-modal-body"></div>
+      <div id="dnc-modal-aksi" class="dnc-modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi -->
+  <div id="dnc-konfirmasi" class="dnc-modal-backdrop dnc-disembunyikan" role="alertdialog" aria-modal="true" aria-labelledby="dnc-konf-judul">
+    <div class="dnc-modal-dialog is-sm">
+      <div class="dnc-modal-header">
+        <h3 id="dnc-konf-judul" class="dnc-modal-title">Konfirmasi</h3>
+        <button type="button" id="dnc-konf-tutup" class="dnc-modal-close" aria-label="Tutup">
+          <svg class="dnc-svg"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+      <div id="dnc-konf-pesan" class="dnc-modal-body"></div>
+      <div class="dnc-modal-footer">
+        <button type="button" id="dnc-konf-batal" class="dnc-btn dnc-btn-secondary">Batal</button>
+        <button type="button" id="dnc-konf-ok" class="dnc-btn dnc-btn-danger-solid">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet Lainnya (HP) -->
+  <div id="dnc-sheet-lainnya" class="dnc-sheet-backdrop dnc-disembunyikan" role="dialog" aria-modal="true" aria-label="Menu Lainnya">
+    <div class="dnc-sheet-panel">
+      <div class="dnc-sheet-handle"></div>
+      <button type="button" class="dnc-sheet-item is-admin dnc-admin-only dnc-disembunyikan" data-menu="m5">
+        <svg class="dnc-svg"><use href="#icon-users"></use></svg>
+        <span>Kelola Akses</span>
+      </button>
+      <button type="button" id="dnc-sheet-profil" class="dnc-sheet-item">
+        <svg class="dnc-svg"><use href="#icon-user"></use></svg>
+        <span>Profil Saya &amp; Ganti Email</span>
+      </button>
+      <button type="button" id="dnc-sheet-logout" class="dnc-sheet-item danger">
+        <svg class="dnc-svg"><use href="#icon-power"></use></svg>
+        <span>Keluar</span>
+      </button>
+      <button type="button" id="dnc-sheet-tutup" class="dnc-btn dnc-btn-secondary dnc-btn-block" style="margin-top:4px;">Tutup</button>
+    </div>
+  </div>
+
+  <!-- Wadah Toast -->
+  <div id="dnc-toast-wrap" class="dnc-toast-wrap" aria-live="polite"></div>
+  <!-- ===== AKHIR BLOK: DNC_MODAL_TOAST ===== -->
+
+  <script type="module" src="./app.js?v=4"></script>
+</body>
+</html>
