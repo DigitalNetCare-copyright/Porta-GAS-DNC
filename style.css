@@ -1096,6 +1096,415 @@ svg.dnc-svg {
   border-radius: 4px;
 }
 
+/* Media Pembelajaran Accordion Kategori & Sub Kategori */
+.dnc-media-acc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dnc-media-acc-card {
+  background: var(--dnc-surface);
+  border: 1px solid var(--dnc-border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.dnc-media-acc-card:hover,
+.dnc-media-acc-card.open { border-color: var(--dnc-indigo); }
+
+.dnc-media-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  text-align: left;
+  transition: background 0.2s;
+}
+.dnc-media-acc-head:hover { background: rgba(15, 23, 42, 0.35); }
+
+.dnc-media-acc-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dnc-media-acc-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(49, 46, 129, 0.48);
+  color: var(--dnc-indigo-400);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.dnc-media-acc-info { min-width: 0; flex: 1; }
+.dnc-media-acc-title { font-size: 1.08rem; font-weight: 700; color: #ffffff; }
+.dnc-media-acc-meta { font-size: 0.78rem; color: var(--dnc-text-muted); margin-top: 2px; }
+
+.dnc-media-acc-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.dnc-media-progress-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+}
+.dnc-media-progress-pill.is-done {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: var(--dnc-green-400);
+}
+
+.dnc-media-acc-chevron {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  color: var(--dnc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s ease, color 0.2s;
+}
+.dnc-media-acc-card.open .dnc-media-acc-chevron {
+  transform: rotate(180deg);
+  color: var(--dnc-indigo-400);
+}
+
+.dnc-media-acc-body {
+  border-top: 1px solid var(--dnc-border);
+  background: rgba(15, 23, 42, 0.48);
+  padding: 16px 20px 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.dnc-media-sub-card {
+  width: 100%;
+  background: var(--dnc-surface);
+  border: 1px solid var(--dnc-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: border-color 0.2s, transform 0.15s;
+}
+.dnc-media-sub-card:hover {
+  border-color: var(--dnc-indigo);
+  transform: translateY(-1px);
+}
+
+.dnc-media-sub-info { min-width: 0; flex: 1; }
+.dnc-media-sub-name { font-size: 0.94rem; font-weight: 700; color: #ffffff; margin-bottom: 3px; }
+.dnc-media-sub-meta { font-size: 0.76rem; color: var(--dnc-text-muted); }
+
+.dnc-media-sub-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--dnc-indigo-400);
+  flex-shrink: 0;
+}
+
+/* LMS Player Preview Sub Kategori */
+.dnc-lms-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.dnc-lms-crumb {
+  font-size: 0.82rem;
+  color: var(--dnc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dnc-lms-crumb strong { color: #ffffff; }
+
+.dnc-lms-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 22px;
+  align-items: start;
+}
+
+.dnc-lms-player-card {
+  background: var(--dnc-surface);
+  border: 1px solid var(--dnc-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.dnc-lms-frame-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #020617;
+}
+
+.dnc-lms-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.dnc-lms-info { padding: 20px 22px; }
+
+.dnc-lms-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.dnc-lms-badge-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: var(--dnc-red-400);
+}
+
+.dnc-lms-badge-sub {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #a5b4fc;
+}
+
+.dnc-lms-badge-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: var(--dnc-green-400);
+}
+
+.dnc-lms-title {
+  font-size: 1.28rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.38;
+  margin-bottom: 14px;
+}
+
+.dnc-lms-info-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--dnc-border);
+}
+
+.dnc-lms-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dnc-lms-action-card {
+  background: var(--dnc-surface);
+  border: 1px solid var(--dnc-border);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.dnc-lms-action-head {
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.dnc-lms-done-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  color: var(--dnc-green-400);
+  transition: all 0.2s ease;
+}
+.dnc-lms-done-btn:hover {
+  background: var(--dnc-emerald-dark);
+  border-color: var(--dnc-emerald);
+  color: #ffffff;
+}
+.dnc-lms-done-btn.is-done {
+  background: var(--dnc-emerald-dark);
+  border-color: var(--dnc-emerald);
+  color: #ffffff;
+}
+
+.dnc-lms-nav-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.dnc-lms-prog-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dnc-border);
+}
+
+.dnc-lms-prog-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--dnc-text-muted);
+  margin-bottom: 6px;
+}
+
+.dnc-lms-prog-bar {
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+}
+
+.dnc-lms-prog-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--dnc-blue), var(--dnc-emerald));
+  transition: width 0.3s ease;
+}
+
+.dnc-lms-playlist {
+  background: var(--dnc-surface);
+  border: 1px solid var(--dnc-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.dnc-lms-sub-group { border-bottom: 1px solid var(--dnc-border); }
+.dnc-lms-sub-group:last-child { border-bottom: none; }
+
+.dnc-lms-sub-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  transition: background 0.2s;
+}
+.dnc-lms-sub-toggle:hover { background: rgba(15, 23, 42, 0.35); }
+
+.dnc-lms-sub-title { font-size: 0.92rem; font-weight: 700; color: #ffffff; }
+.dnc-lms-sub-count { font-size: 0.74rem; color: var(--dnc-text-muted); margin-top: 2px; }
+.dnc-lms-sub-plus { font-size: 1.15rem; font-weight: 600; color: var(--dnc-text-muted); flex-shrink: 0; }
+
+.dnc-lms-lesson-list {
+  background: rgba(15, 23, 42, 0.45);
+  border-top: 1px solid rgba(51, 65, 85, 0.65);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dnc-lms-lesson-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  font-size: 0.83rem;
+  text-align: left;
+  transition: all 0.2s;
+}
+.dnc-lms-lesson-item:hover { background: rgba(51, 65, 85, 0.55); color: #ffffff; }
+.dnc-lms-lesson-item.active {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(59, 130, 246, 0.45);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.dnc-lms-lesson-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(51, 65, 85, 0.85);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.dnc-lms-lesson-item.active .dnc-lms-lesson-dot {
+  background: var(--dnc-blue-dark);
+  color: #ffffff;
+}
+.dnc-lms-lesson-item.is-done .dnc-lms-lesson-dot {
+  background: var(--dnc-emerald-dark);
+  color: #ffffff;
+}
+
+.dnc-lms-lesson-name { flex: 1; min-width: 0; line-height: 1.35; }
+
 /* Galeri Apps DNC Card */
 .dnc-app-card {
   background: var(--dnc-surface);
@@ -1660,6 +2069,7 @@ svg.dnc-svg {
   .dnc-nav-link { font-size: 0.82rem; padding: 6px 4px; }
   .dnc-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dnc-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dnc-lms-layout { grid-template-columns: 1fr; }
 }
 /* ===== AKHIR BLOK: DNC_STYLE ===== */
 
@@ -1799,6 +2209,10 @@ svg.dnc-svg {
   .dnc-audit-summary { gap: 8px; }
   .dnc-audit-stat { padding: 10px 6px; }
   .dnc-audit-stat-val { font-size: 1.15rem; }
+  .dnc-media-acc-head { padding: 14px 16px; }
+  .dnc-media-acc-body { grid-template-columns: 1fr; padding: 12px 14px; }
+  .dnc-lms-info { padding: 16px; }
+  .dnc-lms-title { font-size: 1.08rem; }
   .dnc-toast-wrap { left: 12px; right: 12px; top: 12px; max-width: none; }
 }
 /* ===== AKHIR BLOK: DNC_RESPONSIF_HP ===== */

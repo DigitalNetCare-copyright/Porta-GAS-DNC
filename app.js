@@ -159,6 +159,16 @@ const stateMemori = {
   tools: [],
   kategoriTools: [],
   media: [],
+  subKategoriMedia: [],
+  progresMedia: new Set(),
+  mediaLmsState: {
+    mode: "daftar",
+    kategoriTerbuka: null,
+    kategoriAktif: null,
+    subKategoriAktif: null,
+    mediaIdAktif: null,
+    subTerbuka: {}
+  },
   apps: [],
   pengguna: [],
   emailRequests: []
@@ -264,12 +274,20 @@ async function siapkanMemoriPreview() {
         urutan: 2
       }
     ],
+    sub_kategori_media: [
+      { id: "31000000-0000-4000-8000-000000000001", dibuat_pada: kemarin, kategori: "Video", nama: "Pendahuluan", urutan: 1 },
+      { id: "31000000-0000-4000-8000-000000000002", dibuat_pada: sekarang, kategori: "Video", nama: "Install Skill", urutan: 2 },
+      { id: "31000000-0000-4000-8000-000000000003", dibuat_pada: kemarin, kategori: "PDF", nama: "Panduan Setup", urutan: 1 }
+    ],
+    progres_media: [],
     media_pembelajaran: [
       {
         id: "30000000-0000-4000-8000-000000000001",
         dibuat_pada: sekarang,
         judul: "Cara Install Tools Skill DNC",
         kategori: "Video",
+        sub_kategori: "Pendahuluan",
+        urutan: 1,
         tautan: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
       },
       {
@@ -277,6 +295,8 @@ async function siapkanMemoriPreview() {
         dibuat_pada: kemarin,
         judul: "Panduan Setup & Deployment Supabase",
         kategori: "PDF",
+        sub_kategori: "Panduan Setup",
+        urutan: 1,
         tautan: "https://drive.google.com/file/d/1A2B3C4D5E6F/view"
       }
     ],
@@ -658,6 +678,16 @@ async function prosesLogout() {
   stateMemori.tools = [];
   stateMemori.kategoriTools = [];
   stateMemori.media = [];
+  stateMemori.subKategoriMedia = [];
+  stateMemori.progresMedia = new Set();
+  stateMemori.mediaLmsState = {
+    mode: "daftar",
+    kategoriTerbuka: null,
+    kategoriAktif: null,
+    subKategoriAktif: null,
+    mediaIdAktif: null,
+    subTerbuka: {}
+  };
   stateMemori.apps = [];
   stateMemori.pengguna = [];
   stateMemori.emailRequests = [];
@@ -1194,10 +1224,112 @@ async function hapusTool(id) {
 // ===== AKHIR BLOK: DNC_M2_TOOLS =====
 
 // ===== BLOK: DNC_M3_MEDIA =====
+const LABEL_KATEGORI_MEDIA = {
+  "Video": "Video Pembelajaran",
+  "PDF": "Modul PDF",
+  "Slide": "Slide Presentasi",
+  "Template Prompt": "Template Prompt",
+  "Template Coding": "Template Coding"
+};
+
+function normalisasiSubKategoriMedia(nama) {
+  const hasil = String(nama || "").trim();
+  return hasil || "Umum";
+}
+
+function urutkanSubKategoriMedia(daftar) {
+  return [...(daftar || [])].sort((a, b) => {
+    const ua = Number(a.urutan) || 9999;
+    const ub = Number(b.urutan) || 9999;
+    if (ua !== ub) return ua - ub;
+    return String(a.nama || "").localeCompare(String(b.nama || ""));
+  });
+}
+
+function urutkanDaftarMedia(daftar) {
+  return [...(daftar || [])].sort((a, b) => {
+    const ua = Number(a.urutan) || 9999;
+    const ub = Number(b.urutan) || 9999;
+    if (ua !== ub) return ua - ub;
+    return String(a.dibuat_pada || "").localeCompare(String(b.dibuat_pada || ""));
+  });
+}
+
+function ambilGrupSubKategoriMedia(kategori) {
+  const adm = isAdminAktif();
+  const peta = new Map();
+  urutkanSubKategoriMedia(stateMemori.subKategoriMedia.filter(s => s.kategori === kategori)).forEach(s => {
+    const nm = normalisasiSubKategoriMedia(s.nama);
+    if (!peta.has(teks(nm))) peta.set(teks(nm), { nama: nm, items: [] });
+  });
+  stateMemori.media.filter(m => m.kategori === kategori).forEach(m => {
+    const nm = normalisasiSubKategoriMedia(m.sub_kategori);
+    const key = teks(nm);
+    if (!peta.has(key)) peta.set(key, { nama: nm, items: [] });
+    peta.get(key).items.push(m);
+  });
+  const hasil = [];
+  peta.forEach(g => {
+    const items = urutkanDaftarMedia(g.items);
+    if (items.length || adm) hasil.push({ nama: g.nama, items });
+  });
+  return hasil;
+}
+
+function ambilNamaSubKategoriMedia(kategori) {
+  const hasil = [];
+  const sudah = new Set();
+  ambilGrupSubKategoriMedia(kategori).forEach(g => {
+    if (!sudah.has(teks(g.nama))) {
+      sudah.add(teks(g.nama));
+      hasil.push(g.nama);
+    }
+  });
+  if (!hasil.length) hasil.push("Umum");
+  return hasil;
+}
+
+function hitungUrutanBerikutnyaMedia(kategori, subKategori) {
+  const targetSub = teks(normalisasiSubKategoriMedia(subKategori));
+  const cocok = stateMemori.media.filter(m =>
+    m.kategori === kategori && teks(normalisasiSubKategoriMedia(m.sub_kategori)) === targetSub
+  );
+  if (!cocok.length) return 1;
+  const maks = cocok.reduce((acc, item) => Math.max(acc, Number(item.urutan) || 0), 0);
+  return Math.max(maks, cocok.length) + 1;
+}
+
+async function updateSubKategoriMediaMassal(kategori, namaLama, namaBaru) {
+  const targetLama = teks(normalisasiSubKategoriMedia(namaLama));
+  if (IS_PREVIEW) {
+    const mem = await siapkanMemoriPreview();
+    mem.media_pembelajaran.forEach(m => {
+      if (m.kategori === kategori && teks(normalisasiSubKategoriMedia(m.sub_kategori)) === targetLama) {
+        m.sub_kategori = namaBaru;
+      }
+    });
+    return;
+  }
+  const sb = await ambilSupabase();
+  const { error } = await sb.from("media_pembelajaran")
+    .update({ sub_kategori: namaBaru })
+    .eq("kategori", kategori)
+    .eq("sub_kategori", namaLama);
+  if (error) throw error;
+}
+
 async function muatMedia(paksa = false) {
   if (!paksa && stateMemori.sudahDimuat.m3) { renderMedia(); return; }
   try {
-    stateMemori.media = await dbSelect("media_pembelajaran", { limit: 150 });
+    const uid = stateMemori.userAktif?.id;
+    const [daftarMedia, daftarSub, daftarProg] = await Promise.all([
+      dbSelect("media_pembelajaran", { limit: 300 }),
+      dbSelect("sub_kategori_media", { orderBy: "urutan", ascending: true, limit: 200 }).catch(() => []),
+      uid ? dbSelect("progres_media", { eq: { pengguna_id: uid }, limit: 500 }).catch(() => []) : Promise.resolve([])
+    ]);
+    stateMemori.media = daftarMedia;
+    stateMemori.subKategoriMedia = urutkanSubKategoriMedia(daftarSub);
+    stateMemori.progresMedia = new Set((daftarProg || []).map(p => p.media_id));
     stateMemori.sudahDimuat.m3 = true;
     renderMedia();
   } catch (e) {
@@ -1250,77 +1382,349 @@ function ikonKategoriMedia(kategori) {
   return "#icon-code";
 }
 
-function renderMedia() {
-  const adm = isAdminAktif();
-  const cont = document.getElementById("dnc-list-media");
+function bukaSubKategoriMedia(kategori, subKategori, mediaId = null) {
+  const grupList = ambilGrupSubKategoriMedia(kategori);
+  const grupTarget = grupList.find(g => teks(g.nama) === teks(subKategori)) || grupList[0];
+  const itemPilih = (mediaId && stateMemori.media.find(m => m.id === mediaId))
+    || (grupTarget && grupTarget.items[0])
+    || null;
 
-  const labelGrup = {
-    "Video": "Video Pembelajaran",
-    "PDF": "Modul PDF",
-    "Slide": "Slide Presentasi",
-    "Template Prompt": "Template Prompt",
-    "Template Coding": "Template Coding"
+  if (!itemPilih) {
+    tampilkanToast("Belum ada materi pada sub kategori ini.", "info");
+    return;
+  }
+
+  const subAktif = normalisasiSubKategoriMedia(itemPilih.sub_kategori);
+  stateMemori.mediaLmsState = {
+    mode: "player",
+    kategoriTerbuka: kategori,
+    kategoriAktif: kategori,
+    subKategoriAktif: subAktif,
+    mediaIdAktif: itemPilih.id,
+    subTerbuka: { [teks(subAktif)]: true }
   };
+  renderMedia();
+  document.getElementById("dnc-sec-m3")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
-  let html = "";
+function ambilPlaylistKategori(kategori) {
+  const grupList = ambilGrupSubKategoriMedia(kategori).filter(g => g.items.length > 0);
+  const semuaMateri = [];
+  grupList.forEach(g => g.items.forEach(item => semuaMateri.push(item)));
+  return { grupList, semuaMateri };
+}
+
+async function simpanStatusProgresMedia(mediaId, tandaiSelesai) {
+  const uid = stateMemori.userAktif?.id;
+  if (!uid) return;
+  if (IS_PREVIEW) {
+    const mem = await siapkanMemoriPreview();
+    if (!mem.progres_media) mem.progres_media = [];
+    if (tandaiSelesai) {
+      if (!mem.progres_media.some(p => p.pengguna_id === uid && p.media_id === mediaId)) {
+        mem.progres_media.push({ id: buatUuid(), pengguna_id: uid, media_id: mediaId, selesai_pada: new Date().toISOString() });
+      }
+      stateMemori.progresMedia.add(mediaId);
+    } else {
+      mem.progres_media = mem.progres_media.filter(p => !(p.pengguna_id === uid && p.media_id === mediaId));
+      stateMemori.progresMedia.delete(mediaId);
+    }
+    return;
+  }
+
+  const sb = await ambilSupabase();
+  if (tandaiSelesai) {
+    const { error } = await sb.from("progres_media")
+      .upsert([{ pengguna_id: uid, media_id: mediaId }], { onConflict: "pengguna_id,media_id" });
+    if (error) throw error;
+    stateMemori.progresMedia.add(mediaId);
+  } else {
+    const { error } = await sb.from("progres_media")
+      .delete()
+      .eq("pengguna_id", uid)
+      .eq("media_id", mediaId);
+    if (error) throw error;
+    stateMemori.progresMedia.delete(mediaId);
+  }
+}
+
+async function prosesTandaiSelesaiMedia(btn) {
+  const lms = stateMemori.mediaLmsState;
+  const mediaId = lms.mediaIdAktif;
+  if (!mediaId) return;
+  const sudah = stateMemori.progresMedia.has(mediaId);
+
+  await denganLoading(btn, "Menyimpan...", async () => {
+    await simpanStatusProgresMedia(mediaId, !sudah);
+    if (!sudah) {
+      const { semuaMateri } = ambilPlaylistKategori(lms.kategoriAktif);
+      const idx = semuaMateri.findIndex(m => m.id === mediaId);
+      if (idx !== -1 && idx + 1 < semuaMateri.length) {
+        const nextItem = semuaMateri[idx + 1];
+        const nextSub = normalisasiSubKategoriMedia(nextItem.sub_kategori);
+        lms.mediaIdAktif = nextItem.id;
+        lms.subKategoriAktif = nextSub;
+        lms.subTerbuka[teks(nextSub)] = true;
+        tampilkanToast("Materi selesai! Lanjut ke materi berikutnya.", "success");
+      } else {
+        tampilkanToast("Selamat! Materi ditandai sudah dipelajari.", "success");
+      }
+    } else {
+      tampilkanToast("Tanda sudah dipelajari dibatalkan.", "info");
+    }
+    renderMedia();
+  });
+}
+
+function navigasiLmsMedia(arah) {
+  const lms = stateMemori.mediaLmsState;
+  const { semuaMateri } = ambilPlaylistKategori(lms.kategoriAktif);
+  const idx = semuaMateri.findIndex(m => m.id === lms.mediaIdAktif);
+  const targetIdx = idx + arah;
+  if (targetIdx < 0 || targetIdx >= semuaMateri.length) return;
+  const target = semuaMateri[targetIdx];
+  const sub = normalisasiSubKategoriMedia(target.sub_kategori);
+  lms.mediaIdAktif = target.id;
+  lms.subKategoriAktif = sub;
+  lms.subTerbuka[teks(sub)] = true;
+  renderMedia();
+}
+
+function renderMedia() {
+  const cont = document.getElementById("dnc-list-media");
+  const lms = stateMemori.mediaLmsState;
+  if (lms.mode === "player" && lms.kategoriAktif) {
+    renderMediaPlayer(cont);
+    return;
+  }
+  renderMediaAccordion(cont);
+}
+
+function renderMediaAccordion(cont) {
+  const lms = stateMemori.mediaLmsState;
+  const htmlBagian = [];
+
   KATEGORI_MEDIA.forEach(kat => {
-    const items = stateMemori.media.filter(m => m.kategori === kat);
-    if (!items.length) return;
+    const grupSub = ambilGrupSubKategoriMedia(kat);
+    if (!grupSub.length) return;
+    const semuaKat = grupSub.flatMap(g => g.items);
+    const selesaiKat = semuaKat.filter(m => stateMemori.progresMedia.has(m.id)).length;
+    const terbuka = lms.kategoriTerbuka === kat;
     const ikonId = ikonKategoriMedia(kat);
+    const labelKat = LABEL_KATEGORI_MEDIA[kat] || kat;
+    const semuaSelesai = semuaKat.length > 0 && selesaiKat === semuaKat.length;
 
-    html += `
-      <div>
-        <h3 class="dnc-media-group-title">
-          <svg class="dnc-svg"><use href="${ikonId}"></use></svg>
-          ${esc(labelGrup[kat] || kat)}
-        </h3>
-        <div class="dnc-grid-3">
-          ${items.map(item => `
-            <div class="dnc-media-card">
-              <div class="dnc-media-icon"><svg class="dnc-svg"><use href="${ikonId}"></use></svg></div>
-              <div class="dnc-media-body">
-                <h4 class="dnc-media-title dnc-truncate" title="${esc(item.judul)}">${esc(item.judul)}</h4>
-                <span class="dnc-badge">${esc(item.kategori)}</span>
-                <div class="dnc-card-actions" style="margin-top:10px;">
-                  <button type="button" class="dnc-link-indigo" data-buka-media="${esc(item.id)}">
-                    <svg class="dnc-svg"><use href="#icon-play"></use></svg> Buka Materi
-                  </button>
-                  ${adm ? `
-                    <div class="dnc-action-group">
-                      <button type="button" class="dnc-btn-edit-pill" data-edit-media="${esc(item.id)}">
-                        <svg class="dnc-svg"><use href="#icon-edit"></use></svg> Edit
-                      </button>
-                      <button type="button" class="dnc-btn-del-pill" data-hapus-media="${esc(item.id)}" title="Hapus Media" aria-label="Hapus Media">
-                        <svg class="dnc-svg"><use href="#icon-trash"></use></svg>
-                      </button>
-                    </div>` : ""}
-                </div>
-              </div>
-            </div>`).join("")}
-        </div>
-      </div>`;
+    htmlBagian.push(`
+      <div class="dnc-media-acc-card ${terbuka ? "open" : ""}">
+        <button type="button" class="dnc-media-acc-head" data-toggle-kat-media="${esc(kat)}" aria-expanded="${terbuka ? "true" : "false"}">
+          <div class="dnc-media-acc-left">
+            <div class="dnc-media-acc-icon"><svg class="dnc-svg"><use href="${ikonId}"></use></svg></div>
+            <div class="dnc-media-acc-info">
+              <div class="dnc-media-acc-title">${esc(labelKat)}</div>
+              <div class="dnc-media-acc-meta">${grupSub.length} Sub Kategori &bull; ${semuaKat.length} Materi</div>
+            </div>
+          </div>
+          <div class="dnc-media-acc-right">
+            ${semuaKat.length ? `<span class="dnc-media-progress-pill ${semuaSelesai ? "is-done" : ""}">${selesaiKat}/${semuaKat.length} Selesai</span>` : ""}
+            <span class="dnc-media-acc-chevron"><svg class="dnc-svg"><use href="#icon-chevron-down"></use></svg></span>
+          </div>
+        </button>
+        ${terbuka ? `
+          <div class="dnc-media-acc-body">
+            ${grupSub.map(sub => {
+              const jml = sub.items.length;
+              const jmlDone = sub.items.filter(m => stateMemori.progresMedia.has(m.id)).length;
+              return `
+                <button type="button" class="dnc-media-sub-card" data-buka-sub-kat="${esc(kat)}" data-buka-sub-nama="${esc(sub.nama)}">
+                  <div class="dnc-media-sub-info">
+                    <div class="dnc-media-sub-name dnc-truncate" title="${esc(sub.nama)}">${esc(sub.nama)}</div>
+                    <div class="dnc-media-sub-meta">${jml} Materi${jml ? ` &bull; ${jmlDone}/${jml} Dipelajari` : ""}</div>
+                  </div>
+                  <span class="dnc-media-sub-go">
+                    ${jml ? `Buka <svg class="dnc-svg"><use href="#icon-arrow-right"></use></svg>` : "Kosong"}
+                  </span>
+                </button>`;
+            }).join("")}
+          </div>` : ""}
+      </div>`);
   });
 
-  cont.innerHTML = html || `<div class="dnc-empty-state">Belum ada media pembelajaran.</div>`;
+  cont.innerHTML = htmlBagian.length
+    ? `<div class="dnc-media-acc-list">${htmlBagian.join("")}</div>`
+    : `<div class="dnc-empty-state">Belum ada media pembelajaran.</div>`;
+}
+
+function renderMediaPlayer(cont) {
+  const adm = isAdminAktif();
+  const lms = stateMemori.mediaLmsState;
+  const { grupList, semuaMateri } = ambilPlaylistKategori(lms.kategoriAktif);
+
+  if (!semuaMateri.length) {
+    lms.mode = "daftar";
+    renderMediaAccordion(cont);
+    return;
+  }
+
+  let idxAktif = semuaMateri.findIndex(m => m.id === lms.mediaIdAktif);
+  if (idxAktif === -1) {
+    idxAktif = 0;
+    lms.mediaIdAktif = semuaMateri[0].id;
+    lms.subKategoriAktif = normalisasiSubKategoriMedia(semuaMateri[0].sub_kategori);
+    lms.subTerbuka[teks(lms.subKategoriAktif)] = true;
+  }
+
+  const item = semuaMateri[idxAktif];
+  const subAktif = normalisasiSubKategoriMedia(item.sub_kategori);
+  const sudahSelesai = stateMemori.progresMedia.has(item.id);
+  const totalSelesai = semuaMateri.filter(m => stateMemori.progresMedia.has(m.id)).length;
+  const persen = Math.round((totalSelesai / semuaMateri.length) * 100);
+  const labelKat = LABEL_KATEGORI_MEDIA[lms.kategoriAktif] || lms.kategoriAktif;
+  const ikonId = ikonKategoriMedia(item.kategori);
+
+  cont.innerHTML = `
+    <div class="dnc-lms-topbar">
+      <button type="button" class="dnc-btn dnc-btn-secondary dnc-btn-sm" data-lms-back>
+        <svg class="dnc-svg"><use href="#icon-arrow-left"></use></svg>
+        Kembali ke Daftar Kategori
+      </button>
+      <div class="dnc-lms-crumb">
+        <span>${esc(labelKat)}</span>
+        <span>/</span>
+        <strong>${esc(subAktif)}</strong>
+      </div>
+    </div>
+
+    <div class="dnc-lms-layout">
+      <div class="dnc-lms-player-card">
+        <div class="dnc-lms-frame-wrap">
+          <iframe class="dnc-lms-frame" src="${esc(konversiUrlMedia(item.tautan))}" allowfullscreen allow="autoplay"></iframe>
+        </div>
+        <div class="dnc-lms-info">
+          <div class="dnc-lms-badges">
+            <span class="dnc-lms-badge-type">
+              <svg class="dnc-svg"><use href="${ikonId}"></use></svg>
+              ${esc(item.kategori)}
+            </span>
+            <span class="dnc-lms-badge-sub">${esc(subAktif)}</span>
+            ${sudahSelesai ? `<span class="dnc-lms-badge-done"><svg class="dnc-svg"><use href="#icon-check"></use></svg> Sudah Dipelajari</span>` : ""}
+          </div>
+          <h3 class="dnc-lms-title">${esc(item.judul)}</h3>
+          <div class="dnc-lms-info-actions">
+            <div class="dnc-action-group">
+              <button type="button" class="dnc-btn dnc-btn-secondary dnc-btn-sm" data-buka-media="${esc(item.id)}">
+                <svg class="dnc-svg"><use href="#icon-play"></use></svg> Layar Penuh
+              </button>
+              <a href="${esc(item.tautan)}" target="_blank" rel="noopener noreferrer" class="dnc-link-btn" style="font-size:0.8rem;padding:0 6px;">
+                Buka Tautan <svg class="dnc-svg"><use href="#icon-arrow-right"></use></svg>
+              </a>
+            </div>
+            ${adm ? `
+              <div class="dnc-action-group">
+                <button type="button" class="dnc-btn-edit-pill" data-edit-media="${esc(item.id)}">
+                  <svg class="dnc-svg"><use href="#icon-edit"></use></svg> Edit
+                </button>
+                <button type="button" class="dnc-btn-del-pill" data-hapus-media="${esc(item.id)}" title="Hapus Media" aria-label="Hapus Media">
+                  <svg class="dnc-svg"><use href="#icon-trash"></use></svg>
+                </button>
+              </div>` : ""}
+          </div>
+        </div>
+      </div>
+
+      <aside class="dnc-lms-side">
+        <div class="dnc-lms-action-card">
+          <div class="dnc-lms-action-head">Selesaikan Materi Ini</div>
+          <button type="button" id="dnc-btn-lms-done" class="dnc-lms-done-btn ${sudahSelesai ? "is-done" : ""}" data-lms-done>
+            <svg class="dnc-svg"><use href="#icon-check"></use></svg>
+            <span>${sudahSelesai ? "Sudah Dipelajari" : "Tandai Selesai & Lanjut"}</span>
+          </button>
+          <div class="dnc-lms-nav-row">
+            <button type="button" class="dnc-btn dnc-btn-secondary dnc-btn-sm" data-lms-prev ${idxAktif <= 0 ? "disabled" : ""}>
+              &lsaquo; Prev
+            </button>
+            <button type="button" class="dnc-btn dnc-btn-primary dnc-btn-sm" data-lms-next ${idxAktif >= semuaMateri.length - 1 ? "disabled" : ""}>
+              Next &rsaquo;
+            </button>
+          </div>
+          <div class="dnc-lms-prog-wrap">
+            <div class="dnc-lms-prog-text">
+              <span>Progres ${esc(item.kategori)}</span>
+              <strong>${totalSelesai}/${semuaMateri.length} (${persen}%)</strong>
+            </div>
+            <div class="dnc-lms-prog-bar">
+              <div class="dnc-lms-prog-fill" style="width:${persen}%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dnc-lms-playlist">
+          ${grupList.map(g => {
+            const kSub = teks(g.nama);
+            const openSub = Boolean(lms.subTerbuka[kSub]);
+            const doneSub = g.items.filter(m => stateMemori.progresMedia.has(m.id)).length;
+            return `
+              <div class="dnc-lms-sub-group">
+                <button type="button" class="dnc-lms-sub-toggle" data-lms-sub-toggle="${esc(kSub)}">
+                  <div>
+                    <div class="dnc-lms-sub-title">${esc(g.nama)}</div>
+                    <div class="dnc-lms-sub-count">${g.items.length} Materi &bull; ${doneSub}/${g.items.length} Selesai</div>
+                  </div>
+                  <span class="dnc-lms-sub-plus">${openSub ? "&minus;" : "+"}</span>
+                </button>
+                ${openSub ? `
+                  <div class="dnc-lms-lesson-list">
+                    ${g.items.map((m, i) => {
+                      const isDone = stateMemori.progresMedia.has(m.id);
+                      const isAktif = m.id === item.id;
+                      return `
+                        <button type="button" class="dnc-lms-lesson-item ${isAktif ? "active" : ""} ${isDone ? "is-done" : ""}" data-lms-pilih="${esc(m.id)}">
+                          <span class="dnc-lms-lesson-dot">${isDone ? "&#10003;" : (i + 1)}</span>
+                          <span class="dnc-lms-lesson-name">${esc(m.judul)}</span>
+                        </button>`;
+                    }).join("")}
+                  </div>` : ""}
+              </div>`;
+          }).join("")}
+        </div>
+      </aside>
+    </div>`;
 }
 
 function bukaModalMedia(editItem = null) {
+  const katAwal = editItem?.kategori || stateMemori.mediaLmsState.kategoriAktif || KATEGORI_MEDIA[0];
+  const daftarSubAwal = ambilNamaSubKategoriMedia(katAwal);
+  const subAwal = editItem ? normalisasiSubKategoriMedia(editItem.sub_kategori) : (stateMemori.mediaLmsState.subKategoriAktif || daftarSubAwal[0]);
+  if (!daftarSubAwal.some(s => teks(s) === teks(subAwal))) daftarSubAwal.push(subAwal);
+  const urutAwal = editItem ? (Number(editItem.urutan) || 1) : hitungUrutanBerikutnyaMedia(katAwal, subAwal);
+
   bukaModal({
-    judul: editItem ? "Edit Media" : "Upload Media",
+    judul: editItem ? "Edit Media Pembelajaran" : "Upload Media Pembelajaran",
     isiHtml: `
       <form id="dnc-form-media" class="dnc-form">
+        <div class="dnc-field">
+          <label for="dnc-media-kat" class="dnc-label">Kategori</label>
+          <select id="dnc-media-kat" class="dnc-select" required>
+            ${KATEGORI_MEDIA.map(k => `<option value="${esc(k)}" ${katAwal === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="dnc-field">
+          <label for="dnc-media-sub" class="dnc-label">Sub Kategori</label>
+          <select id="dnc-media-sub" class="dnc-select" required></select>
+        </div>
+        <div id="dnc-wrap-media-sub-baru" class="dnc-field dnc-disembunyikan">
+          <label for="dnc-media-sub-baru" class="dnc-label">Nama Sub Kategori Baru</label>
+          <input type="text" id="dnc-media-sub-baru" class="dnc-input" placeholder="Contoh: Pendahuluan, Install Skill, Deploy">
+        </div>
+        <div class="dnc-field">
+          <label for="dnc-media-urutan" class="dnc-label">Nomor Urut Materi</label>
+          <input type="number" id="dnc-media-urutan" class="dnc-input" min="1" step="1" value="${urutAwal}" required>
+        </div>
         <div class="dnc-field">
           <label for="dnc-media-judul" class="dnc-label">Judul Media</label>
           <input type="text" id="dnc-media-judul" class="dnc-input" value="${esc(editItem?.judul || "")}" placeholder="Judul Media" required>
         </div>
         <div class="dnc-field">
-          <label for="dnc-media-kat" class="dnc-label">Kategori</label>
-          <select id="dnc-media-kat" class="dnc-select" required>
-            ${KATEGORI_MEDIA.map(k => `<option value="${esc(k)}" ${editItem?.kategori === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
-          </select>
-        </div>
-        <div class="dnc-field">
-          <label for="dnc-media-tautan" class="dnc-label">Link Tautan</label>
+          <label for="dnc-media-tautan" class="dnc-label">Link Tautan (YouTube / Google Drive / URL)</label>
           <input type="url" id="dnc-media-tautan" class="dnc-input" value="${esc(editItem?.tautan || "")}" placeholder="https://..." required>
         </div>
       </form>`,
@@ -1328,15 +1732,60 @@ function bukaModalMedia(editItem = null) {
       <button type="button" class="dnc-btn dnc-btn-secondary" data-tutup-modal>Batal</button>
       <button type="submit" form="dnc-form-media" id="dnc-btn-simpan-media" class="dnc-btn dnc-btn-primary">${editItem ? "Update" : "Simpan"}</button>`,
     onMount: () => {
+      const selKat = document.getElementById("dnc-media-kat");
+      const selSub = document.getElementById("dnc-media-sub");
+      const wrapBaru = document.getElementById("dnc-wrap-media-sub-baru");
+      const inpBaru = document.getElementById("dnc-media-sub-baru");
+      const inpUrut = document.getElementById("dnc-media-urutan");
+
+      const isiOpsiSub = (kat, pilihSub = null) => {
+        const list = ambilNamaSubKategoriMedia(kat);
+        if (pilihSub && !list.some(s => teks(s) === teks(pilihSub))) list.push(pilihSub);
+        const target = pilihSub || list[0];
+        selSub.innerHTML = list.map(s => `<option value="${esc(s)}" ${teks(s) === teks(target) ? "selected" : ""}>${esc(s)}</option>`).join("")
+          + `<option value="__BARU__">+ Buat Sub Kategori Baru...</option>`;
+        wrapBaru.classList.add("dnc-disembunyikan");
+        inpBaru.required = false;
+        if (!editItem) inpUrut.value = String(hitungUrutanBerikutnyaMedia(kat, selSub.value));
+      };
+
+      isiOpsiSub(katAwal, subAwal);
+
+      selKat.addEventListener("change", () => isiOpsiSub(selKat.value));
+      selSub.addEventListener("change", () => {
+        const buatBaru = selSub.value === "__BARU__";
+        wrapBaru.classList.toggle("dnc-disembunyikan", !buatBaru);
+        inpBaru.required = buatBaru;
+        if (buatBaru) {
+          inpBaru.focus();
+          if (!editItem) inpUrut.value = "1";
+        } else if (!editItem) {
+          inpUrut.value = String(hitungUrutanBerikutnyaMedia(selKat.value, selSub.value));
+        }
+      });
+
       document.getElementById("dnc-form-media").addEventListener("submit", async ev => {
         ev.preventDefault();
+        const kategori = selKat.value;
+        const buatBaru = selSub.value === "__BARU__";
+        const subKategori = buatBaru ? inpBaru.value.trim() : normalisasiSubKategoriMedia(selSub.value);
+        if (!subKategori) return tampilkanToast("Nama sub kategori wajib diisi.", "warning");
+
         const payload = {
           judul: document.getElementById("dnc-media-judul").value.trim(),
-          kategori: document.getElementById("dnc-media-kat").value,
+          kategori,
+          sub_kategori: subKategori,
+          urutan: Math.max(1, parseInt(inpUrut.value, 10) || 1),
           tautan: document.getElementById("dnc-media-tautan").value.trim()
         };
         const btn = document.getElementById("dnc-btn-simpan-media");
         await denganLoading(btn, "Menyimpan...", async () => {
+          const sudahAda = stateMemori.subKategoriMedia.some(s => s.kategori === kategori && teks(s.nama) === teks(subKategori));
+          if (buatBaru && !sudahAda) {
+            const subKat = stateMemori.subKategoriMedia.filter(s => s.kategori === kategori);
+            const nextSubUrut = subKat.reduce((acc, s) => Math.max(acc, Number(s.urutan) || 0), 0) + 1;
+            await dbInsert("sub_kategori_media", { kategori, nama: subKategori, urutan: nextSubUrut });
+          }
           if (editItem) {
             await dbUpdate("media_pembelajaran", editItem.id, payload);
             tampilkanToast("Data Media diperbarui.", "success");
@@ -1353,12 +1802,161 @@ function bukaModalMedia(editItem = null) {
   });
 }
 
+function bukaModalKelolaSubMedia(katTerpilih = null) {
+  const katAktif = katTerpilih || stateMemori.mediaLmsState.kategoriAktif || KATEGORI_MEDIA[0];
+  const daftarSub = urutkanSubKategoriMedia(stateMemori.subKategoriMedia.filter(s => s.kategori === katAktif));
+  const nextUrut = daftarSub.reduce((acc, s) => Math.max(acc, Number(s.urutan) || 0), 0) + 1;
+  const hitungIsi = namaSub => stateMemori.media.filter(m =>
+    m.kategori === katAktif && teks(normalisasiSubKategoriMedia(m.sub_kategori)) === teks(namaSub)
+  ).length;
+
+  bukaModal({
+    judul: "Kelola Sub Kategori Media",
+    isiHtml: `
+      <form id="dnc-form-sub-media" class="dnc-form" style="gap:12px;">
+        <div class="dnc-field">
+          <label for="dnc-sub-media-kat" class="dnc-label">Pilih Kategori Induk</label>
+          <select id="dnc-sub-media-kat" class="dnc-select">
+            ${KATEGORI_MEDIA.map(k => `<option value="${esc(k)}" ${katAktif === k ? "selected" : ""}>${esc(LABEL_KATEGORI_MEDIA[k] || k)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="dnc-field">
+          <label for="dnc-sub-media-nama" class="dnc-label">Tambah Sub Kategori Baru</label>
+          <input type="text" id="dnc-sub-media-nama" class="dnc-input" placeholder="Contoh: Pendahuluan, Install Skill, Deploy" required>
+        </div>
+        <div class="dnc-field">
+          <label for="dnc-sub-media-urut" class="dnc-label">Urutan Tampil Sub Kategori</label>
+          <input type="number" id="dnc-sub-media-urut" class="dnc-input" min="1" step="1" value="${nextUrut}" required>
+        </div>
+        <button type="submit" id="dnc-btn-simpan-sub-media" class="dnc-btn dnc-btn-primary dnc-btn-block">
+          <svg class="dnc-svg"><use href="#icon-plus"></use></svg> Tambah Sub Kategori
+        </button>
+      </form>
+      <hr class="dnc-profile-divider">
+      <div>
+        <p class="dnc-label" style="margin-bottom:8px;">Daftar Sub Kategori — ${esc(katAktif)} (${daftarSub.length})</p>
+        <div id="dnc-sub-media-list" class="dnc-kat-list">
+          ${daftarSub.length ? daftarSub.map((sub, idx) => `
+            <div class="dnc-kat-row">
+              <div class="dnc-kat-info">
+                <span class="dnc-kat-badge">#${idx + 1}</span>
+                <div style="min-width:0;">
+                  <div class="dnc-kat-name dnc-truncate">${esc(sub.nama)}</div>
+                  <div class="dnc-kat-sub">Urutan ${Number(sub.urutan) || idx + 1} &bull; ${hitungIsi(sub.nama)} materi</div>
+                </div>
+              </div>
+              <div class="dnc-action-group">
+                <button type="button" class="dnc-btn-edit-pill" data-edit-sub-media="${esc(sub.id)}">
+                  <svg class="dnc-svg"><use href="#icon-edit"></use></svg> Edit
+                </button>
+                <button type="button" class="dnc-btn-del-pill" data-hapus-sub-media="${esc(sub.id)}" title="Hapus Sub Kategori" aria-label="Hapus Sub Kategori">
+                  <svg class="dnc-svg"><use href="#icon-trash"></use></svg>
+                </button>
+              </div>
+            </div>`).join("") : `<div class="dnc-empty-state" style="padding:14px;">Belum ada sub kategori untuk ${esc(katAktif)}.</div>`}
+        </div>
+      </div>`,
+    aksiHtml: `<button type="button" class="dnc-btn dnc-btn-secondary" data-tutup-modal>Selesai</button>`,
+    onMount: () => {
+      document.getElementById("dnc-sub-media-kat").addEventListener("change", e => {
+        bukaModalKelolaSubMedia(e.target.value);
+      });
+
+      document.getElementById("dnc-form-sub-media").addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const nama = document.getElementById("dnc-sub-media-nama").value.trim();
+        const urutan = Math.max(1, parseInt(document.getElementById("dnc-sub-media-urut").value, 10) || 1);
+        if (!nama) return;
+        const btn = document.getElementById("dnc-btn-simpan-sub-media");
+        await denganLoading(btn, "Menyimpan...", async () => {
+          await dbInsert("sub_kategori_media", { kategori: katAktif, nama, urutan });
+          await muatMedia(true);
+          tampilkanToast("Sub kategori media ditambahkan.", "success");
+          bukaModalKelolaSubMedia(katAktif);
+        });
+      });
+
+      document.getElementById("dnc-sub-media-list").addEventListener("click", async e => {
+        const btnEd = e.target.closest("[data-edit-sub-media]");
+        const btnDel = e.target.closest("[data-hapus-sub-media]");
+        if (btnEd) {
+          const sub = stateMemori.subKategoriMedia.find(s => s.id === btnEd.dataset.editSubMedia);
+          if (sub) bukaModalEditSubMedia(sub);
+        } else if (btnDel) {
+          const sub = stateMemori.subKategoriMedia.find(s => s.id === btnDel.dataset.hapusSubMedia);
+          if (sub) await hapusSubMedia(sub);
+        }
+      });
+    }
+  });
+}
+
+function bukaModalEditSubMedia(sub) {
+  bukaModal({
+    judul: "Edit Sub Kategori Media",
+    isiHtml: `
+      <form id="dnc-form-edit-sub-media" class="dnc-form">
+        <div class="dnc-field">
+          <label for="dnc-edit-sub-nama" class="dnc-label">Nama Sub Kategori (${esc(sub.kategori)})</label>
+          <input type="text" id="dnc-edit-sub-nama" class="dnc-input" value="${esc(sub.nama)}" required>
+        </div>
+        <div class="dnc-field">
+          <label for="dnc-edit-sub-urut" class="dnc-label">Urutan Tampil</label>
+          <input type="number" id="dnc-edit-sub-urut" class="dnc-input" min="1" step="1" value="${Number(sub.urutan) || 1}" required>
+        </div>
+      </form>`,
+    aksiHtml: `
+      <button type="button" class="dnc-btn dnc-btn-secondary" id="dnc-back-sub-media">Kembali</button>
+      <button type="submit" form="dnc-form-edit-sub-media" id="dnc-btn-upd-sub-media" class="dnc-btn dnc-btn-primary">Simpan Perubahan</button>`,
+    onMount: () => {
+      document.getElementById("dnc-back-sub-media").addEventListener("click", () => bukaModalKelolaSubMedia(sub.kategori));
+      document.getElementById("dnc-form-edit-sub-media").addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const namaBaru = document.getElementById("dnc-edit-sub-nama").value.trim();
+        const urutanBaru = Math.max(1, parseInt(document.getElementById("dnc-edit-sub-urut").value, 10) || 1);
+        if (!namaBaru) return;
+        const btn = document.getElementById("dnc-btn-upd-sub-media");
+        await denganLoading(btn, "Memperbarui...", async () => {
+          await dbUpdate("sub_kategori_media", sub.id, { nama: namaBaru, urutan: urutanBaru });
+          if (namaBaru !== sub.nama) {
+            await updateSubKategoriMediaMassal(sub.kategori, sub.nama, namaBaru);
+          }
+          await muatMedia(true);
+          tampilkanToast("Sub kategori diperbarui.", "success");
+          bukaModalKelolaSubMedia(sub.kategori);
+        });
+      });
+    }
+  });
+}
+
+async function hapusSubMedia(sub) {
+  const jumlah = stateMemori.media.filter(m =>
+    m.kategori === sub.kategori && teks(normalisasiSubKategoriMedia(m.sub_kategori)) === teks(sub.nama)
+  ).length;
+  const pesan = jumlah > 0
+    ? `Sub kategori "${sub.nama}" masih berisi ${jumlah} materi. Jika dihapus, materi dipindahkan ke sub kategori "Umum". Lanjutkan?`
+    : `Hapus sub kategori "${sub.nama}" secara permanen?`;
+  const yakin = await bukaKonfirmasi({ judul: "Hapus Sub Kategori?", pesan, teksOk: "Ya, Hapus" });
+  if (!yakin) return;
+  try {
+    tampilkanOverlay("MENGHAPUS SUB KATEGORI...");
+    if (jumlah > 0) await updateSubKategoriMediaMassal(sub.kategori, sub.nama, "Umum");
+    await dbDelete("sub_kategori_media", sub.id);
+    await muatMedia(true);
+    tampilkanToast("Sub kategori dihapus.", "success");
+    bukaModalKelolaSubMedia(sub.kategori);
+  } catch (e) { tampilkanToast(terjemahkanError(e), "error"); }
+  finally { sembunyikanOverlay(); }
+}
+
 async function hapusMedia(id) {
   const yakin = await bukaKonfirmasi({ judul: "Hapus Media?", pesan: "Materi pembelajaran ini akan dihapus permanen.", teksOk: "Ya, Hapus" });
   if (!yakin) return;
   try {
     tampilkanOverlay("MENGHAPUS...");
     await dbDelete("media_pembelajaran", id);
+    stateMemori.progresMedia.delete(id);
     stateMemori.sudahDimuat.m1 = false;
     await muatMedia(true);
     tampilkanToast("Media berhasil dihapus.", "success");
@@ -2381,6 +2979,10 @@ function pindahMenu(kodeMenu) {
     el.classList.toggle("active", el.dataset.menu === kodeMenu);
   });
 
+  if (kodeMenu !== "m3") {
+    const fLms = document.querySelector("#dnc-list-media .dnc-lms-frame");
+    if (fLms) fLms.src = "";
+  }
   if (kodeMenu === "m1") muatDashboard();
   else if (kodeMenu === "m2") muatTools();
   else if (kodeMenu === "m3") muatMedia();
@@ -2444,8 +3046,53 @@ function pasangEventListener() {
   });
 
   // M3 Media Pembelajaran
+  document.getElementById("dnc-btn-kelola-sub-media").addEventListener("click", () => bukaModalKelolaSubMedia());
   document.getElementById("dnc-btn-add-media").addEventListener("click", () => bukaModalMedia());
   document.getElementById("dnc-list-media").addEventListener("click", e => {
+    const btnKat = e.target.closest("[data-toggle-kat-media]");
+    if (btnKat) {
+      const kat = btnKat.dataset.toggleKatMedia;
+      const lms = stateMemori.mediaLmsState;
+      lms.kategoriTerbuka = lms.kategoriTerbuka === kat ? null : kat;
+      renderMedia();
+      return;
+    }
+    const btnSub = e.target.closest("[data-buka-sub-kat]");
+    if (btnSub) {
+      bukaSubKategoriMedia(btnSub.dataset.bukaSubKat, btnSub.dataset.bukaSubNama);
+      return;
+    }
+    if (e.target.closest("[data-lms-back]")) {
+      stateMemori.mediaLmsState.mode = "daftar";
+      renderMedia();
+      return;
+    }
+    const btnDone = e.target.closest("[data-lms-done]");
+    if (btnDone) { prosesTandaiSelesaiMedia(btnDone); return; }
+    if (e.target.closest("[data-lms-prev]")) { navigasiLmsMedia(-1); return; }
+    if (e.target.closest("[data-lms-next]")) { navigasiLmsMedia(1); return; }
+
+    const btnSubToggle = e.target.closest("[data-lms-sub-toggle]");
+    if (btnSubToggle) {
+      const key = btnSubToggle.dataset.lmsSubToggle;
+      const st = stateMemori.mediaLmsState.subTerbuka;
+      st[key] = !st[key];
+      renderMedia();
+      return;
+    }
+    const btnPilih = e.target.closest("[data-lms-pilih]");
+    if (btnPilih) {
+      const item = stateMemori.media.find(m => m.id === btnPilih.dataset.lmsPilih);
+      if (item) {
+        const sub = normalisasiSubKategoriMedia(item.sub_kategori);
+        stateMemori.mediaLmsState.mediaIdAktif = item.id;
+        stateMemori.mediaLmsState.subKategoriAktif = sub;
+        stateMemori.mediaLmsState.subTerbuka[teks(sub)] = true;
+        renderMedia();
+      }
+      return;
+    }
+
     const btnBuka = e.target.closest("[data-buka-media]");
     const btnEdit = e.target.closest("[data-edit-media]");
     const btnHapus = e.target.closest("[data-hapus-media]");

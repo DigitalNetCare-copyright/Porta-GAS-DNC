@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
   <title>Portal GAS DNC</title>
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body>
 
@@ -157,6 +157,13 @@
     <symbol id="icon-search" viewBox="0 0 24 24">
       <circle cx="11" cy="11" r="8"/>
       <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+      <polyline points="6 9 12 15 18 9"/>
+    </symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+      <line x1="19" y1="12" x2="5" y2="12"/>
+      <polyline points="12 19 5 12 12 5"/>
     </symbol>
   </svg>
   <!-- ===== AKHIR BLOK: DNC_SVG_ICONS ===== -->
@@ -352,10 +359,16 @@
               <h2 class="dnc-page-title">Media Pembelajaran</h2>
               <p class="dnc-page-sub">Akses video, PDF, dan modul pembelajaran.</p>
             </div>
-            <button type="button" id="dnc-btn-add-media" class="dnc-btn dnc-btn-primary dnc-admin-only dnc-disembunyikan">
-              <svg class="dnc-svg"><use href="#icon-upload"></use></svg>
-              Upload Media
-            </button>
+            <div class="dnc-admin-actions dnc-admin-only dnc-disembunyikan">
+              <button type="button" id="dnc-btn-kelola-sub-media" class="dnc-btn dnc-btn-secondary">
+                <svg class="dnc-svg"><use href="#icon-folder"></use></svg>
+                Kelola Sub Kategori
+              </button>
+              <button type="button" id="dnc-btn-add-media" class="dnc-btn dnc-btn-primary">
+                <svg class="dnc-svg"><use href="#icon-upload"></use></svg>
+                Upload Media
+              </button>
+            </div>
           </div>
           <div id="dnc-list-media" class="dnc-media-groups"></div>
         </section>
@@ -585,6 +598,6 @@
   <div id="dnc-toast-wrap" class="dnc-toast-wrap" aria-live="polite"></div>
   <!-- ===== AKHIR BLOK: DNC_MODAL_TOAST ===== -->
 
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
